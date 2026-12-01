@@ -55,8 +55,6 @@ func provideRouter(params RouterParams) *chi.Mux {
 	r.Get("/membership/tiers", params.MembershipHandler.GetPublicTiersWithPrices)
 	r.Post("/webhooks/stripe", params.StripeWebhookHandler.Handle)
 	r.Get("/exec-profiles", params.ExecProfileHandler.GetExecProfiles)
-	r.Get("/lounge/stations", params.LoungeHandler.GetStations)
-	r.Patch("/lounge/stations/{id}", params.LoungeHandler.UpdateStation)
 	r.Post("/lounge/sessions/{session_id}/check-out", params.LoungeHandler.CheckoutSession)
 
 	// All protected routes
@@ -111,6 +109,8 @@ func provideRouter(params RouterParams) *chi.Mux {
 		// temporarily put this under admin authentication until the lounge role is implemented
 		r.Get("/lounge/members/lookup", params.LoungeHandler.GetUsers)
 		r.Post("/lounge/sessions", params.LoungeHandler.CreateSession)
+		r.Get("/lounge/stations", params.LoungeHandler.GetStations)
+		r.Patch("/lounge/stations/{id}", params.LoungeHandler.UpdateStation)
 	})
 
 	// All exec profile routes
