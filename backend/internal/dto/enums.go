@@ -15,6 +15,17 @@ const (
 	GroupExecutive       GroupType = "executive"
 	GroupDirector        GroupType = "director"
 	GroupBoard           GroupType = "board"
+	GroupPresident       GroupType = "president"
+)
+
+type ExecDisplayGroupType string
+
+const (
+	ExecDisplayGroupTypePresident       ExecDisplayGroupType = "president"
+	ExecDisplayGroupTypeBoard           ExecDisplayGroupType = "board"
+	ExecDisplayGroupTypeCentralDirector ExecDisplayGroupType = "central_director"
+	ExecDisplayGroupTypeGameDirector    ExecDisplayGroupType = "game_director"
+	ExecDisplayGroupTypeExecutive       ExecDisplayGroupType = "executive"
 )
 
 type TransactionStatusType string
@@ -56,4 +67,34 @@ const (
 	PaymentMethodStripe    PaymentMethodType = "stripe"
 	PaymentMethodCash      PaymentMethodType = "cash"
 	PaymentMethodEtransfer PaymentMethodType = "etransfer"
+)
+
+type TierUnavailableReason string
+
+const (
+	ReasonAlreadyOwned          TierUnavailableReason = "already_owned"
+	ReasonNotEligibleCurrent    TierUnavailableReason = "not_eligible_current_membership"
+	ReasonExecutiveRestricted   TierUnavailableReason = "executive_restricted"
+	ReasonCompetitiveRestricted TierUnavailableReason = "competitive_restricted"
+	ReasonPurchaseClosed        TierUnavailableReason = "purchase_closed"
+	ReasonUnavailable           TierUnavailableReason = "unavailable"
+)
+
+type ExecSocialPlatformType string
+
+const (
+	ExecSocialPlatformInstagram ExecSocialPlatformType = "instagram"
+	ExecSocialPlatformX         ExecSocialPlatformType = "x"
+	ExecSocialPlatformTwitch    ExecSocialPlatformType = "twitch"
+	ExecSocialPlatformYoutube   ExecSocialPlatformType = "youtube"
+	ExecSocialPlatformTiktok    ExecSocialPlatformType = "tiktok"
+	ExecSocialPlatformLinkedIn  ExecSocialPlatformType = "linkedin"
+)
+
+type LoungeStationType string
+
+const (
+	LoungeStationTypePc      LoungeStationType = "pc"
+	LoungeStationTypeCab     LoungeStationType = "cab"
+	LoungeStationTypeCheckIn LoungeStationType = "check_in"
 )

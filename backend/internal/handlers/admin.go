@@ -284,7 +284,7 @@ func (h *AdminHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	util.WriteJson(w, http.StatusOK, map[string]dto.ProfileDTO{"user": *profile})
+	util.WriteJson(w, http.StatusOK, map[string]dto.AdminUserDetailDTO{"user": *profile})
 }
 
 /*
@@ -424,7 +424,127 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	util.WriteJson(w, http.StatusOK, map[string]dto.ProfileDTO{"user": *profile})
+	util.WriteJson(w, http.StatusOK, map[string]dto.AdminUserDetailDTO{"user": *profile})
+}
+
+/*
+Returns the executive display settings for a single user.
+
+API URL: GET /admin/exec-profile/{id}
+
+Returns:
+
+	response body containing the profile under the "exec_profile" key (HTTP 200)
+
+Raises:
+
+	400: malformed user ID
+	401: user is not authenticated
+	403: user is not an admin
+	404: executive profile does not exist
+	500: the executive profile could not be loaded
+*/
+func (h *AdminHandler) GetExecProfile(w http.ResponseWriter, r *http.Request) {
+	requestId := middleware.GetReqID(r.Context())
+	targetUserId := chi.URLParam(r, "id")
+	if _, err := util.GetValidatedUUID(targetUserId); err != nil {
+		util.WriteApiResponse(w, http.StatusBadRequest, "INVALID_REQUEST", "Invalid user ID.", requestId)
+		return
+	}
+
+	profile, err := h.adminService.GetExecProfile(r.Context(), targetUserId)
+	if err != nil {
+		if errors.Is(err, service.ErrNotFound) {
+			util.WriteApiResponse(w, http.StatusNotFound, "NOT_FOUND", err.Error(), requestId)
+			return
+		}
+
+		slog.ErrorContext(r.Context(), "unable to load exec profile",
+			"error", err,
+			"request_id", requestId,
+			"user_id", targetUserId,
+		)
+		util.WriteApiResponse(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Unable to load exec profile.", requestId)
+		return
+	}
+
+	util.WriteJson(w, http.StatusOK, map[string]*dto.AdminExecProfileDTO{"exec_profile": profile})
+}
+
+/*
+Updates the editable fields of the executive profile of a single user.
+
+API URL: PATCH /admin/exec-profile/{id}
+
+Args (JSON body, every field optional):
+
+	title: new title for the executive profile
+	display_order: new display order for the executive profile
+	display_group: new display group for the executive profile
+
+Returns:
+
+	response body containing the updated executive profile under the "exec_profile" key (HTTP 200)
+
+Raises:
+
+	400: invalid request body or validation error
+	401: user is not authenticated
+	403: user is not an admin
+	404: target user does not exist
+	500: the executive profile could not be updated
+*/
+func (h *AdminHandler) UpdateExecProfile(w http.ResponseWriter, r *http.Request) {
+	requestId := middleware.GetReqID(r.Context())
+
+	actorId, ok := util.CurrentUserID(r)
+	if !ok {
+		util.WriteApiResponse(w, http.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized", requestId)
+		return
+	}
+
+	targetUserId := chi.URLParam(r, "id")
+	if _, err := util.GetValidatedUUID(targetUserId); err != nil {
+		util.WriteApiResponse(w, http.StatusBadRequest, "INVALID_REQUEST", "Invalid user ID.", requestId)
+		return
+	}
+
+	var updateExecProfileRequest dto.AdminUpdateExecProfileRequest
+	if err := json.NewDecoder(r.Body).Decode(&updateExecProfileRequest); err != nil {
+		util.WriteApiResponse(w, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body. Please try again.", requestId)
+		return
+	}
+
+	profile, err := h.adminService.UpdateExecProfile(
+		r.Context(),
+		actorId,
+		targetUserId,
+		util.ToPgText(updateExecProfileRequest.Title),
+		util.ToPgInt4(updateExecProfileRequest.DisplayOrder),
+		util.ToNullExecDisplayGroupType(updateExecProfileRequest.DisplayGroup),
+		requestId,
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrValidation):
+			util.WriteApiResponse(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), requestId)
+
+		case errors.Is(err, service.ErrNotFound):
+			util.WriteApiResponse(w, http.StatusNotFound, "NOT_FOUND", err.Error(), requestId)
+
+		default:
+			slog.ErrorContext(r.Context(), "unable to update exec profile",
+				"error", err,
+				"request_id", requestId,
+				"user_id", targetUserId,
+			)
+			util.WriteApiResponse(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Unable to update exec profile. Please try again.", requestId)
+		}
+
+		return
+	}
+
+	util.WriteJson(w, http.StatusOK, map[string]*dto.AdminExecProfileDTO{"exec_profile": profile})
 }
 
 /*
@@ -490,7 +610,7 @@ Args (query params):
 
 Returns:
 
-	audit-logs.csv: CSV file containing all matching audit logs (HTTP 200)
+	admin-audit-logs.csv: CSV file containing all matching audit logs (HTTP 200)
 
 Raises:
 
@@ -511,22 +631,22 @@ func (h *AdminHandler) ExportAuditLogsCSV(w http.ResponseWriter, r *http.Request
 
 	filters, err := parseAdminAuditLogFilters(r)
 	if err != nil {
-		util.WriteApiResponse(w, http.StatusBadRequest, "BAD_REQUEST", "Filters to get users could not be parsed.", requestId)
+		util.WriteApiResponse(w, http.StatusBadRequest, "BAD_REQUEST", "Filters to get audit logs could not be parsed.", requestId)
 		return
 	}
 
 	logs, err := h.adminService.ExportAuditLogs(r.Context(), filters, userId, requestId)
 	if err != nil {
-		slog.ErrorContext(r.Context(), "unable to export users",
+		slog.ErrorContext(r.Context(), "unable to export audit logs",
 			"error", err,
 			"request_id", requestId,
 		)
-		util.WriteApiResponse(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Unable to export users.", requestId)
+		util.WriteApiResponse(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Unable to export audit logs.", requestId)
 		return
 	}
 
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="users.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="admin-audit-logs.csv"`)
 
 	writer := csv.NewWriter(w)
 	if err := writer.Write([]string{
@@ -553,6 +673,11 @@ func (h *AdminHandler) ExportAuditLogsCSV(w http.ResponseWriter, r *http.Request
 		if description == nil {
 			description = new(string)
 		}
+		var targetFullName, targetAvatarURL string
+		if log.TargetUser != nil {
+			targetFullName = log.TargetUser.ActorFullName
+			targetAvatarURL = log.TargetUser.ActorAvatarURL
+		}
 		if err := writer.Write([]string{
 			log.Actor.ActorUserId,
 			log.Actor.ActorFullName,
@@ -562,8 +687,8 @@ func (h *AdminHandler) ExportAuditLogsCSV(w http.ResponseWriter, r *http.Request
 			safeCSVCell(*description),
 			string(log.Outcome),
 			log.RequestId,
-			safeCSVCell(log.TargetUser.ActorFullName),
-			safeCSVCell(log.TargetUser.ActorAvatarURL),
+			safeCSVCell(targetFullName),
+			safeCSVCell(targetAvatarURL),
 		}); err != nil {
 			slog.ErrorContext(r.Context(), "unable to write CSV row",
 				"error", err,
@@ -599,7 +724,7 @@ Returns:
 
 Raises:
 
-	400: invalid request body, user ID, tier ID, or payment method
+	400: invalid request body, user ID, tier ID, amount paid, or payment method
 	401: user is not authenticated
 	403: user is not an admin
 	403: selected membership tier is unavailable or purchases are closed
@@ -642,6 +767,9 @@ func (h *AdminHandler) AddMembershipToUser(w http.ResponseWriter, r *http.Reques
 
 		case errors.Is(err, service.ErrInvalidMembershipTier):
 			util.WriteApiResponse(w, http.StatusBadRequest, "INVALID_TIER_ID", service.ErrInvalidMembershipTier.Error(), requestId)
+
+		case errors.Is(err, service.ErrInvalidMembershipAmount):
+			util.WriteApiResponse(w, http.StatusBadRequest, "INVALID_AMOUNT_PAID", service.ErrInvalidMembershipAmount.Error(), requestId)
 
 		case errors.Is(err, service.ErrTierNotEligible):
 			util.WriteApiResponse(w, http.StatusForbidden, "TIER_NOT_AVAILABLE", service.ErrTierNotEligible.Error(), requestId)
@@ -747,6 +875,7 @@ func buildUpdateUserRequest(request dto.AdminUpdateUserRequest) service.UpdateUs
 		GroupsAdd:          make([]db.GroupType, 0, len(request.GroupsAdd)),
 		GroupsRemove:       make([]db.GroupType, 0, len(request.GroupsRemove)),
 		CancelMembershipId: request.CancelMembershipId,
+		AdminNote:          request.AdminNote,
 	}
 
 	if request.Role != nil {
@@ -824,7 +953,8 @@ func parseAdminUserFilters(r *http.Request, includePagination bool) (service.Adm
 			dto.GroupCompetitiveTeam,
 			dto.GroupExecutive,
 			dto.GroupDirector,
-			dto.GroupBoard:
+			dto.GroupBoard,
+			dto.GroupPresident:
 		default:
 			return service.AdminUserFilters{}, errors.New("invalid group")
 		}

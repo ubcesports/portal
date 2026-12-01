@@ -14,6 +14,7 @@ import (
 	"github.com/thecodearcher/limen"
 	"github.com/ubcesports/memberships/internal/auth"
 	"github.com/ubcesports/memberships/internal/handlers"
+	"github.com/ubcesports/memberships/internal/repository"
 	"go.uber.org/fx"
 )
 
@@ -25,15 +26,21 @@ var Module = fx.Module("server",
 type RouterParams struct {
 	fx.In
 
-	HealthHandler        *handlers.HealthHandler
-	ProfileHandler       *handlers.ProfileHandler
-	AdminHandler         *handlers.AdminHandler
-	MembershipHandler    *handlers.MembershipHandler
-	StripeWebhookHandler *handlers.StripeWebhookHandler
-	Limen                *limen.Limen
+	HealthHandler               *handlers.HealthHandler
+	ProfileHandler              *handlers.ProfileHandler
+	AdminHandler                *handlers.AdminHandler
+	ExecProfileHandler          *handlers.ExecProfileHandler
+	MembershipHandler           *handlers.MembershipHandler
+	MembershipInvitationHandler *handlers.MembershipInvitationHandler
+	StripeWebhookHandler        *handlers.StripeWebhookHandler
+	AnalyticsHandler            *handlers.AnalyticsHandler
+	LoungeHandler               *handlers.LoungeHandler
+	AdminRepository             *repository.AdminRepository
+	Limen                       *limen.Limen
 }
 
-// Add all new routes here
+// provideRouter builds the HTTP router with shared middleware and public,
+// authenticated, onboarded, and admin-only route groups.
 func provideRouter(params RouterParams) *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -47,6 +54,8 @@ func provideRouter(params RouterParams) *chi.Mux {
 	r.Get("/health", params.HealthHandler.IsDatabaseHealthy)
 	r.Get("/membership/tiers", params.MembershipHandler.GetPublicTiersWithPrices)
 	r.Post("/webhooks/stripe", params.StripeWebhookHandler.Handle)
+	r.Get("/exec-profiles", params.ExecProfileHandler.GetExecProfiles)
+	r.Post("/lounge/sessions/{session_id}/check-out", params.LoungeHandler.CheckoutSession)
 
 	// All protected routes
 	r.Group(func(r chi.Router) {
@@ -85,6 +94,34 @@ func provideRouter(params RouterParams) *chi.Mux {
 		r.Get("/admin/audit-logs/export", params.AdminHandler.ExportAuditLogsCSV)
 		r.Post("/admin/membership/add/{id}", params.AdminHandler.AddMembershipToUser)
 		r.Get("/admin/memberships/eligible/{id}", params.AdminHandler.GetEligibleTiersWithPricesById)
+		r.Get("/admin/exec-profile/{id}", params.AdminHandler.GetExecProfile)
+		r.Patch("/admin/exec-profile/{id}", params.AdminHandler.UpdateExecProfile)
+		r.Post("/admin/membership-invitations", params.MembershipInvitationHandler.Create)
+		r.Get("/admin/membership-invitations", params.MembershipInvitationHandler.GetAll)
+		r.Get("/admin/membership-invitations/{id}", params.MembershipInvitationHandler.GetByID)
+		r.Delete("/admin/membership-invitations/{id}", params.MembershipInvitationHandler.Delete)
+
+		r.Get("/admin/analytics/summary", params.AnalyticsHandler.GetSummary)
+		r.Get("/admin/analytics/memberships-over-time", params.AnalyticsHandler.GetMembershipsBoughtOverTime)
+		r.Get("/admin/analytics/revenue-over-time", params.AnalyticsHandler.GetRevenueOverTime)
+		r.Get("/admin/analytics/export", params.AnalyticsHandler.ExportCSV)
+
+		// temporarily put this under admin authentication until the lounge role is implemented
+		r.Get("/lounge/members/lookup", params.LoungeHandler.GetUsers)
+		r.Post("/lounge/sessions", params.LoungeHandler.CreateSession)
+		r.Get("/lounge/stations", params.LoungeHandler.GetStations)
+		r.Patch("/lounge/stations/{id}", params.LoungeHandler.UpdateStation)
+	})
+
+	// All exec profile routes
+	r.Group(func(r chi.Router) {
+		r.Use(auth.RequireAuth(params.Limen))
+		r.Use(auth.RequireExecGroup(params.AdminRepository))
+
+		r.Get("/exec-profile", params.ExecProfileHandler.GetCurrentExecProfile)
+		r.Put("/exec-profile/social-links", params.ExecProfileHandler.UpdateExecSocialLink)
+		r.Delete("/exec-profile/social-links", params.ExecProfileHandler.DeleteExecSocialLink)
+		r.Patch("/exec-profile/title", params.ExecProfileHandler.UpdateExecProfileTitle)
 	})
 
 	return r

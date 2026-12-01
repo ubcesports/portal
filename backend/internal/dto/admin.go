@@ -2,9 +2,14 @@ package dto
 
 import "time"
 
-type AdminUserDTO struct {
+type AdminUserListItemDTO struct {
 	ProfileDTO
 	ActiveMemberships []AdminActiveMembershipSummary `json:"active_memberships"`
+}
+
+type AdminUserDetailDTO struct {
+	ProfileDTO
+	AdminNote *string `json:"admin_note"`
 }
 
 type AdminActiveMembershipSummary struct {
@@ -37,6 +42,19 @@ type AdminUpdateUserRequest struct {
 	GroupsRemove       []GroupType `json:"groups_remove"`
 	Role               *RoleType   `json:"role"`
 	CancelMembershipId *string     `json:"cancel_membership_id"`
+	AdminNote          *string     `json:"admin_note"`
+}
+
+type AdminUpdateExecProfileRequest struct {
+	Title        *string               `json:"title"`
+	DisplayOrder *int32                `json:"display_order"`
+	DisplayGroup *ExecDisplayGroupType `json:"display_group"`
+}
+
+type AdminExecProfileDTO struct {
+	Title        string               `json:"title"`
+	DisplayOrder int32                `json:"display_order"`
+	DisplayGroup ExecDisplayGroupType `json:"display_group"`
 }
 
 type AdminAuditLogActor struct {
@@ -46,6 +64,7 @@ type AdminAuditLogActor struct {
 }
 
 type AdminAddMembershipToUserRequest struct {
-	TierId        string            `json:"tier_id"`
-	PaymentMethod PaymentMethodType `json:"payment_method"`
+	TierId          string            `json:"tier_id"`
+	AmountPaidCents int64             `json:"amount_paid_cents"`
+	PaymentMethod   PaymentMethodType `json:"payment_method"`
 }

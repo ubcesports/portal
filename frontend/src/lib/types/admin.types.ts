@@ -1,5 +1,6 @@
 import type { GroupType, RoleType, User } from "./user.types";
 import type { PaymentMethod } from "./membership.types";
+import type { ExecDisplayGroup } from "./exec-profile.types";
 
 export type SearchMode = "full_name" | "email" | "student_id";
 
@@ -23,6 +24,10 @@ export type AdminActiveMembership = {
 
 export type AdminUser = User & {
   active_memberships: AdminActiveMembership[];
+};
+
+export type AdminUserProfile = User & {
+  admin_note: string | null;
 };
 
 export type AdminMembershipTierOption = {
@@ -60,7 +65,22 @@ export type UsersResponse = {
 };
 
 export type UserResponse = {
-  user: User;
+  user: AdminUserProfile;
+};
+
+export type AdminExecProfile = {
+  title: string;
+  display_order: number;
+  display_group: ExecDisplayGroup;
+};
+
+export type AdminExecProfileResponse = {
+  exec_profile: AdminExecProfile;
+};
+
+export type UpdateAdminExecProfileRequest = {
+  display_order?: number;
+  display_group?: ExecDisplayGroup;
 };
 
 /*
@@ -69,6 +89,7 @@ export type UserResponse = {
 */
 export type UpdateUserRequest = {
   full_name?: string;
+  admin_note?: string;
   student_id?: string;
   is_student?: boolean;
   groups_add?: GroupType[];
@@ -81,6 +102,31 @@ export type OfflinePaymentMethod = Exclude<PaymentMethod, "stripe">;
 
 export type AddOfflineMembershipRequest = {
   tier_id: string;
+  amount_paid_cents: number;
+  payment_method: OfflinePaymentMethod;
+};
+
+export type MembershipInvitation = {
+  id: string;
+  email: string;
+  tier_id: string;
+  tier_title: string;
+  program_name: string;
+  amount_paid_cents: number;
+  payment_method: OfflinePaymentMethod;
+  done: boolean;
+  created_by_user_id: string;
+  created_by_name: string;
+  invitation_sent_at: string | null;
+  purchased_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CreateMembershipInvitationRequest = {
+  email: string;
+  tier_id: string;
+  amount_paid_cents: number;
   payment_method: OfflinePaymentMethod;
 };
 

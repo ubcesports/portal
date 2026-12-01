@@ -8,15 +8,22 @@ import {
   fetchEligibleMembershipsForUser,
   addOfflineMembership,
   fetchAdminMembershipTierOptions,
+  fetchAdminExecProfile,
+  updateAdminExecProfile,
+  fetchMembershipInvitations,
+  createMembershipInvitation,
+  deleteMembershipInvitation,
 } from "./admin.api";
 import type {
   AddOfflineMembershipRequest,
+  AdminUserProfile,
   AdminUserFilters,
   AdminPagination,
   AppliedSearch,
   UpdateUserRequest,
+  UpdateAdminExecProfileRequest,
+  CreateMembershipInvitationRequest,
 } from "@/lib/types/admin.types";
-import type { User } from "@/lib/types/user.types";
 
 export function useUsers(
   appliedSearch: AppliedSearch,
@@ -40,11 +47,45 @@ export function useAdminMembershipTierOptions(options?: { enabled?: boolean }) {
   });
 }
 
+export function useMembershipInvitations(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["admin", "membership-invitations"],
+    queryFn: ({ signal }) => fetchMembershipInvitations(signal),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+export function useCreateMembershipInvitation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: CreateMembershipInvitationRequest) => createMembershipInvitation(body),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "membership-invitations"],
+      });
+    },
+  });
+}
+
+export function useDeleteMembershipInvitation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => deleteMembershipInvitation(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "membership-invitations"],
+      });
+    },
+  });
+}
+
 export function useUser(userId: string, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["admin", "user", userId],
     queryFn: ({ signal }) => fetchUser(userId, signal),
-    enabled: (options?.enabled ?? true) && Boolean(userId),
+    enabled: options?.enabled !== false && !!userId,
     // A 404 for an unknown user is a final answer, not a transient failure.
     retry: false,
   });
@@ -54,7 +95,7 @@ export function useUserMemberships(userId: string, options?: { enabled?: boolean
   return useQuery({
     queryKey: ["admin", "user", userId, "memberships"],
     queryFn: ({ signal }) => fetchUserMemberships(userId, signal),
-    enabled: (options?.enabled ?? true) && Boolean(userId),
+    enabled: options?.enabled !== false && !!userId,
     retry: false,
   });
 }
@@ -63,7 +104,7 @@ export function useAdminEligibleMemberships(userId: string, options?: { enabled?
   return useQuery({
     queryKey: ["admin", "user", userId, "eligible-memberships"],
     queryFn: ({ signal }) => fetchEligibleMembershipsForUser(userId, signal),
-    enabled: (options?.enabled ?? true) && Boolean(userId),
+    enabled: options?.enabled !== false && !!userId,
     retry: false,
   });
 }
@@ -92,7 +133,7 @@ export function useUpdateUser(userId: string) {
 
   return useMutation({
     mutationFn: (body: UpdateUserRequest) => updateUser(userId, body),
-    onSuccess: (user: User, body: UpdateUserRequest) => {
+    onSuccess: (user: AdminUserProfile, body: UpdateUserRequest) => {
       // The response carries the full updated profile, so the detail view can
       // refresh without a second round trip.
       queryClient.setQueryData(["admin", "user", userId], user);
@@ -101,6 +142,26 @@ export function useUpdateUser(userId: string) {
       if (body.cancel_membership_id) {
         queryClient.invalidateQueries({ queryKey: ["admin", "user", userId, "memberships"] });
       }
+    },
+  });
+}
+
+export function useAdminExecProfile(userId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["admin", "user", userId, "exec-profile"],
+    queryFn: ({ signal }) => fetchAdminExecProfile(userId, signal),
+    enabled: options?.enabled !== false && !!userId,
+    retry: false,
+  });
+}
+
+export function useUpdateAdminExecProfile(userId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: UpdateAdminExecProfileRequest) => updateAdminExecProfile(userId, body),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(["admin", "user", userId, "exec-profile"], profile);
     },
   });
 }

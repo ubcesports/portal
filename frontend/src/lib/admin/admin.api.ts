@@ -1,6 +1,7 @@
 import apiClient from "../client";
 import type {
   AdminUserFilters,
+  AdminUserProfile,
   AdminMembershipTierOption,
   AdminPagination,
   AppliedSearch,
@@ -9,8 +10,12 @@ import type {
   UsersResponse,
   AuditLogResponse,
   AddOfflineMembershipRequest,
+  AdminExecProfile,
+  AdminExecProfileResponse,
+  UpdateAdminExecProfileRequest,
+  CreateMembershipInvitationRequest,
+  MembershipInvitation,
 } from "@/lib/types/admin.types";
-import type { User } from "@/lib/types/user.types";
 import type { EligibleMembershipTier, Membership } from "../types/membership.types";
 
 export function buildAdminUserParams(
@@ -72,7 +77,7 @@ export async function fetchAdminMembershipTierOptions(
   return response.data ?? [];
 }
 
-export async function fetchUser(userId: string, signal?: AbortSignal): Promise<User> {
+export async function fetchUser(userId: string, signal?: AbortSignal): Promise<AdminUserProfile> {
   const response = await apiClient.get<UserResponse>(`/admin/users/${userId}`, { signal });
 
   return response.data.user;
@@ -108,10 +113,61 @@ export async function addOfflineMembership(
   await apiClient.post(`/admin/membership/add/${userId}`, body);
 }
 
-export async function updateUser(userId: string, body: UpdateUserRequest): Promise<User> {
+export async function fetchMembershipInvitations(
+  signal?: AbortSignal,
+): Promise<MembershipInvitation[]> {
+  const response = await apiClient.get<MembershipInvitation[]>("/admin/membership-invitations", {
+    signal,
+  });
+
+  return response.data ?? [];
+}
+
+export async function createMembershipInvitation(
+  body: CreateMembershipInvitationRequest,
+): Promise<MembershipInvitation> {
+  const response = await apiClient.post<MembershipInvitation>(
+    "/admin/membership-invitations",
+    body,
+  );
+
+  return response.data;
+}
+
+export async function deleteMembershipInvitation(id: string): Promise<void> {
+  await apiClient.delete(`/admin/membership-invitations/${id}`);
+}
+
+export async function updateUser(
+  userId: string,
+  body: UpdateUserRequest,
+): Promise<AdminUserProfile> {
   const response = await apiClient.patch<UserResponse>(`/admin/users/${userId}`, body);
 
   return response.data.user;
+}
+
+export async function fetchAdminExecProfile(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<AdminExecProfile> {
+  const response = await apiClient.get<AdminExecProfileResponse>(`/admin/exec-profile/${userId}`, {
+    signal,
+  });
+
+  return response.data.exec_profile;
+}
+
+export async function updateAdminExecProfile(
+  userId: string,
+  body: UpdateAdminExecProfileRequest,
+): Promise<AdminExecProfile> {
+  const response = await apiClient.patch<AdminExecProfileResponse>(
+    `/admin/exec-profile/${userId}`,
+    body,
+  );
+
+  return response.data.exec_profile;
 }
 
 export async function exportUsersCSV(

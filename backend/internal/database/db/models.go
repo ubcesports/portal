@@ -54,6 +54,97 @@ func (ns NullAdminAuditOutcomeType) Value() (driver.Value, error) {
 	return string(ns.AdminAuditOutcomeType), nil
 }
 
+type ExecDisplayGroupType string
+
+const (
+	ExecDisplayGroupTypePresident       ExecDisplayGroupType = "president"
+	ExecDisplayGroupTypeBoard           ExecDisplayGroupType = "board"
+	ExecDisplayGroupTypeCentralDirector ExecDisplayGroupType = "central_director"
+	ExecDisplayGroupTypeGameDirector    ExecDisplayGroupType = "game_director"
+	ExecDisplayGroupTypeExecutive       ExecDisplayGroupType = "executive"
+)
+
+func (e *ExecDisplayGroupType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ExecDisplayGroupType(s)
+	case string:
+		*e = ExecDisplayGroupType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ExecDisplayGroupType: %T", src)
+	}
+	return nil
+}
+
+type NullExecDisplayGroupType struct {
+	ExecDisplayGroupType ExecDisplayGroupType
+	Valid                bool // Valid is true if ExecDisplayGroupType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullExecDisplayGroupType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ExecDisplayGroupType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ExecDisplayGroupType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullExecDisplayGroupType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ExecDisplayGroupType), nil
+}
+
+type ExecSocialPlatformType string
+
+const (
+	ExecSocialPlatformTypeInstagram ExecSocialPlatformType = "instagram"
+	ExecSocialPlatformTypeX         ExecSocialPlatformType = "x"
+	ExecSocialPlatformTypeTwitch    ExecSocialPlatformType = "twitch"
+	ExecSocialPlatformTypeYoutube   ExecSocialPlatformType = "youtube"
+	ExecSocialPlatformTypeTiktok    ExecSocialPlatformType = "tiktok"
+	ExecSocialPlatformTypeLinkedin  ExecSocialPlatformType = "linkedin"
+)
+
+func (e *ExecSocialPlatformType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ExecSocialPlatformType(s)
+	case string:
+		*e = ExecSocialPlatformType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ExecSocialPlatformType: %T", src)
+	}
+	return nil
+}
+
+type NullExecSocialPlatformType struct {
+	ExecSocialPlatformType ExecSocialPlatformType
+	Valid                  bool // Valid is true if ExecSocialPlatformType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullExecSocialPlatformType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ExecSocialPlatformType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ExecSocialPlatformType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullExecSocialPlatformType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ExecSocialPlatformType), nil
+}
+
 type GroupType string
 
 const (
@@ -97,6 +188,49 @@ func (ns NullGroupType) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.GroupType), nil
+}
+
+type LoungeStationType string
+
+const (
+	LoungeStationTypePc      LoungeStationType = "pc"
+	LoungeStationTypeCab     LoungeStationType = "cab"
+	LoungeStationTypeCheckIn LoungeStationType = "check_in"
+)
+
+func (e *LoungeStationType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LoungeStationType(s)
+	case string:
+		*e = LoungeStationType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LoungeStationType: %T", src)
+	}
+	return nil
+}
+
+type NullLoungeStationType struct {
+	LoungeStationType LoungeStationType
+	Valid             bool // Valid is true if LoungeStationType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLoungeStationType) Scan(value interface{}) error {
+	if value == nil {
+		ns.LoungeStationType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LoungeStationType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLoungeStationType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LoungeStationType), nil
 }
 
 type MembershipExpirationType string
@@ -339,6 +473,46 @@ type AdminAuditLog struct {
 	Description  pgtype.Text
 }
 
+type ExecProfile struct {
+	UserID       pgtype.UUID
+	Title        string
+	DisplayOrder int32
+	DisplayGroup ExecDisplayGroupType
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type ExecSocialLink struct {
+	UserID    pgtype.UUID
+	Platform  ExecSocialPlatformType
+	Url       string
+	UpdatedAt pgtype.Timestamptz
+}
+
+type LoungeSession struct {
+	ID           pgtype.UUID
+	UserID       pgtype.UUID
+	MembershipID pgtype.UUID
+	StationID    pgtype.UUID
+	CheckInTime  pgtype.Timestamptz
+	CheckOutTime pgtype.Timestamptz
+	CheckedInBy  pgtype.UUID
+	CheckedOutBy pgtype.UUID
+	Game         pgtype.Text
+}
+
+type LoungeStation struct {
+	ID          pgtype.UUID
+	Label       string
+	StationType LoungeStationType
+	Closed      bool
+	GridRow     int16
+	GridColumn  int16
+	Width       int16
+	Height      int16
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type Membership struct {
 	ID          pgtype.UUID
 	UserID      pgtype.UUID
@@ -348,6 +522,20 @@ type Membership struct {
 	CancelledAt pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type MembershipInvitation struct {
+	ID               pgtype.UUID
+	Email            string
+	TierID           pgtype.UUID
+	AmountPaidCents  int64
+	PaymentMethod    PaymentMethodType
+	Done             bool
+	CreatedByUserID  pgtype.UUID
+	InvitationSentAt pgtype.Timestamptz
+	PurchasedAt      pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
 }
 
 type MembershipProgram struct {
@@ -369,6 +557,7 @@ type MembershipTier struct {
 	ProgramID       pgtype.UUID
 	ExpirationType  MembershipExpirationType
 	Limitations     []string
+	LoungeAccess    bool
 }
 
 type MembershipTierPrice struct {
@@ -421,6 +610,7 @@ type User struct {
 	IsStudent             bool
 	OnboardingCompletedAt pgtype.Timestamptz
 	AvatarUrl             pgtype.Text
+	AdminNote             pgtype.Text
 }
 
 type UserGroup struct {
