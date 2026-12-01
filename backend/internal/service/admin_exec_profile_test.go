@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -44,6 +45,45 @@ func TestUpdateExecProfileAcceptsEveryDisplayGroup(t *testing.T) {
 				t.Fatalf("expected display group %q, got %#v", displayGroup, got)
 			}
 		})
+	}
+}
+
+type deleteRecordingCache struct {
+	deletedKeys []string
+}
+
+func (c *deleteRecordingCache) Get(_ context.Context, _ string, _ any) (bool, error) {
+	return false, nil
+}
+
+func (c *deleteRecordingCache) Set(_ context.Context, _ string, _ any, _ time.Duration) error {
+	return nil
+}
+
+func (c *deleteRecordingCache) Delete(_ context.Context, keys ...string) error {
+	c.deletedKeys = append(c.deletedKeys, keys...)
+	return nil
+}
+
+func TestUpdateExecProfileInvalidatesPublicExecCache(t *testing.T) {
+	store := newFakeAdminStore(t, false, "N1234567", db.RoleTypeMember, "executive")
+	execCache := &deleteRecordingCache{}
+	adminService := &AdminService{adminRepository: store, execProfilesCache: execCache}
+
+	_, err := adminService.UpdateExecProfile(
+		context.Background(),
+		testActorID,
+		testTargetID,
+		pgtype.Text{},
+		pgtype.Int4{},
+		db.NullExecDisplayGroupType{ExecDisplayGroupType: db.ExecDisplayGroupTypeBoard, Valid: true},
+		testRequestID,
+	)
+	if err != nil {
+		t.Fatalf("expected update to succeed, got %v", err)
+	}
+	if len(execCache.deletedKeys) != 1 || execCache.deletedKeys[0] != execProfilesCacheKey {
+		t.Fatalf("expected exec profiles cache key %q to be invalidated, got %v", execProfilesCacheKey, execCache.deletedKeys)
 	}
 }
 
