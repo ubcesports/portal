@@ -170,16 +170,19 @@ func TestAssignUserTrimsUserID(t *testing.T) {
 }
 
 func TestAssignUserRejectsMalformedIDs(t *testing.T) {
-	for _, tc := range []struct{ name, roleID, userID string }{
-		{"role", "not-a-uuid", testTargetID},
-		{"user", testRoleID, "not-a-uuid"},
-		{"empty user", testRoleID, ""},
+	for _, tc := range []struct {
+		name, roleID, userID string
+		want                 error
+	}{
+		{"role", "not-a-uuid", testTargetID, ErrInvalidRole},
+		{"user", testRoleID, "not-a-uuid", ErrInvalidRoleUser},
+		{"empty user", testRoleID, "", ErrInvalidRoleUser},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newFakeRoleStore()
 			err := assignUser(store, tc.roleID, tc.userID)
-			if !errors.Is(err, ErrInvalidRole) {
-				t.Fatalf("expected ErrInvalidRole, got %v", err)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("expected %v, got %v", tc.want, err)
 			}
 			if len(store.assignments) != 0 {
 				t.Fatal("nothing should be assigned")
@@ -258,17 +261,20 @@ func TestUnassignUser(t *testing.T) {
 }
 
 func TestUnassignUserRejectsMalformedIDs(t *testing.T) {
-	for _, tc := range []struct{ name, roleID, userID string }{
-		{"role", "not-a-uuid", testTargetID},
-		{"user", testRoleID, "not-a-uuid"},
+	for _, tc := range []struct {
+		name, roleID, userID string
+		want                 error
+	}{
+		{"role", "not-a-uuid", testTargetID, ErrInvalidRole},
+		{"user", testRoleID, "not-a-uuid", ErrInvalidRoleUser},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newFakeRoleStore()
 			store.assignments[store.key(testRoleID, testTargetID)] = true
 
 			err := unassignUser(store, tc.roleID, tc.userID)
-			if !errors.Is(err, ErrInvalidRole) {
-				t.Fatalf("expected ErrInvalidRole, got %v", err)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("expected %v, got %v", tc.want, err)
 			}
 			if !store.assignments[store.key(testRoleID, testTargetID)] {
 				t.Fatal("the existing assignment must be untouched")

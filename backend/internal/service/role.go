@@ -240,7 +240,7 @@ func (s *RoleService) AssignUser(
 		return s.auditRoleFailure(ctx, actorUserID, actionRoleAssigned, requestID, failureDescription, ErrInvalidRole)
 	}
 	if _, err := util.GetValidatedUUID(request.UserID); err != nil {
-		return s.auditRoleFailure(ctx, actorUserID, actionRoleAssigned, requestID, failureDescription, ErrInvalidRole)
+		return s.auditRoleFailure(ctx, actorUserID, actionRoleAssigned, requestID, failureDescription, ErrInvalidRoleUser)
 	}
 
 	err := s.repository.WithTx(ctx, func(repo repository.RoleStore) error {
@@ -296,7 +296,7 @@ func (s *RoleService) UnassignUser(
 		return s.auditRoleFailure(ctx, actorUserID, actionRoleUnassigned, requestID, failureDescription, ErrInvalidRole)
 	}
 	if _, err := util.GetValidatedUUID(userID); err != nil {
-		return s.auditRoleFailure(ctx, actorUserID, actionRoleUnassigned, requestID, failureDescription, ErrInvalidRole)
+		return s.auditRoleFailure(ctx, actorUserID, actionRoleUnassigned, requestID, failureDescription, ErrInvalidRoleUser)
 	}
 
 	err := s.repository.WithTx(ctx, func(repo repository.RoleStore) error {

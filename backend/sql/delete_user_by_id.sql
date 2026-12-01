@@ -41,6 +41,19 @@ BEGIN
     DELETE FROM user_groups
     WHERE user_id = user_id_to_delete;
 
+    -- Custom roles: drop the user's own assignments, but keep roles they
+    -- created and roles they gave to others, just without the attribution.
+    DELETE FROM user_roles
+    WHERE user_id = user_id_to_delete;
+
+    UPDATE user_roles
+    SET assigned_by_user_id = NULL
+    WHERE assigned_by_user_id = user_id_to_delete;
+
+    UPDATE roles
+    SET created_by_user_id = NULL
+    WHERE created_by_user_id = user_id_to_delete;
+
     DELETE FROM sessions
     WHERE user_id = user_id_to_delete;
 
