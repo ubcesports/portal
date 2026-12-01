@@ -268,8 +268,9 @@ Raises:
 */
 func (h *LoungeHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	filters, err := parseLoungeLookupFilters(r)
+	requestID := middleware.GetReqID(r.Context())
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		util.WriteApiResponse(w, http.StatusBadRequest, "INVALID_FILTER", err.Error(), requestID)
 		return
 	}
 
@@ -279,7 +280,7 @@ func (h *LoungeHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 			"error", err,
 			"request_id", middleware.GetReqID(r.Context()),
 		)
-		http.Error(w, "unable to load users", http.StatusInternalServerError)
+		util.WriteApiResponse(w, http.StatusBadRequest, "USER_LOAD_FAILED", err.Error(), requestID)
 		return
 	}
 
