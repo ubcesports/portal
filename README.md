@@ -124,7 +124,7 @@ You will also need valid values for the following backend integrations. The API 
 | -------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `OAUTH_CALLBACK_URL` | Zetrova OAuth client and callback                                      | Ask a project maintainer for development credentials. The callback url is already in [backend/.env.example](./backend/.env.example) |
 | `LIMEN_SECRET`                                                 | Session and authentication signing secret                              | Generate a unique random secret for local development. It must be exactly 32 bytes, such as with `openssl rand -hex 16`.            |
-| `REDIS_URL`                                                    | Redis cache for public membership tiers                                | Already set to `redis://localhost:6379/0` in [backend/.env.example](./backend/.env.example). Requires the `redis` service (see below). |
+| `REDIS_URL`                                                    | Redis cache for public membership tiers and exec profiles              | Already set to `redis://localhost:6379/0` in [backend/.env.example](./backend/.env.example). Requires the `redis` service (see below). |
 | `STRIPE_SECRET_KEY`                                            | Stripe API access                                                      | Ask a project maintainer to give you access to the sandbox.                                                                         |
 | `STRIPE_WEBHOOK_SECRET`                                        | Signature verification for forwarded webhook events                    | Run `stripe listen --forward-to localhost:8080/webhooks/stripe`; the Stripe CLI prints a local webhook signing secret.              |
 | `STRIPE_CHECKOUT_SUCCESS_URL`, `STRIPE_CHECKOUT_CANCEL_URL`    | Return destinations after checkout                                     | Use the local frontend checkout URLs already provided in [backend/.env.example](./backend/.env.example).                            |
@@ -149,10 +149,10 @@ make migration-up
 make seed file=membership_tiers_staging.sql
 ```
 
-Redis caches public membership tiers for 15 minutes. After changing tiers or prices in the database, clear the cached value or wait for it to expire:
+Redis caches public membership tiers (`portal:membership:public_tiers`) and public exec profiles (`portal:exec_profiles:public`) for 15 minutes. Exec profile changes made through the API clear their cache entry automatically. Changes made directly in the database don't, so clear the cached values or wait for them to expire:
 
 ```bash
-docker exec portal-redis-1 redis-cli DEL portal:membership:public_tiers
+docker exec portal-redis-1 redis-cli DEL portal:membership:public_tiers portal:exec_profiles:public
 ```
 
 #### Inspect the Docker database with pgAdmin (optional)
