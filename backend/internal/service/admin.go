@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/ubcesports/memberships/internal/cache"
 	"github.com/ubcesports/memberships/internal/database/db"
 	"github.com/ubcesports/memberships/internal/dto"
 	"github.com/ubcesports/memberships/internal/mailer"
@@ -120,15 +121,16 @@ func auditable(action string, description string, err error) error {
 }
 
 type AdminService struct {
-	adminRepository repository.AdminStore
+	adminRepository   repository.AdminStore
+	execProfilesCache cache.Cache
 }
 
 /*
 	Public functions
 */
 
-func NewAdminService(adminRepository *repository.AdminRepository) *AdminService {
-	return &AdminService{adminRepository: adminRepository}
+func NewAdminService(adminRepository *repository.AdminRepository, execProfilesCache cache.Cache) *AdminService {
+	return &AdminService{adminRepository: adminRepository, execProfilesCache: execProfilesCache}
 }
 
 func (s *AdminService) GetUsers(ctx context.Context, filters AdminUserFilters) ([]dto.AdminUserListItemDTO, int64, error) {
@@ -313,6 +315,8 @@ func (s *AdminService) UpdateExecProfile(ctx context.Context, actorId string, ta
 		return nil, err
 	}
 
+	invalidateExecProfilesCache(ctx, s.execProfilesCache)
+
 	result := buildAdminExecProfile(updatedProfile)
 	return &result, nil
 }
@@ -458,6 +462,8 @@ func (s *AdminService) UpdateUser(
 
 		return nil, updateErr
 	}
+
+	invalidateExecProfilesCache(ctx, s.execProfilesCache)
 
 	for _, email := range pendingEmails {
 		s.sendUserEmail(ctx, targetEmail, targetUserId, email)

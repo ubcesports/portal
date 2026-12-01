@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5"
 	"github.com/stripe/stripe-go/v86"
+	"github.com/ubcesports/memberships/internal/cache"
 	"github.com/ubcesports/memberships/internal/database/db"
 	"github.com/ubcesports/memberships/internal/dto"
 	"github.com/ubcesports/memberships/internal/mailer"
@@ -26,10 +27,11 @@ type MembershipService struct {
 	stripeClient       *stripeclient.Client
 	profileService     *ProfileService
 	eligibilityService *membershippolicy.EligibilityService
+	membershipCache    cache.Cache
 }
 
-func NewMembershipService(membershipRepo *repository.MembershipRepository, stripeClient *stripeclient.Client, profileService *ProfileService, eligibilityService *membershippolicy.EligibilityService) *MembershipService {
-	return &MembershipService{membershipRepo: membershipRepo, stripeClient: stripeClient, profileService: profileService, eligibilityService: eligibilityService}
+func NewMembershipService(membershipRepo *repository.MembershipRepository, stripeClient *stripeclient.Client, profileService *ProfileService, eligibilityService *membershippolicy.EligibilityService, membershipCache cache.Cache) *MembershipService {
+	return &MembershipService{membershipRepo: membershipRepo, stripeClient: stripeClient, profileService: profileService, eligibilityService: eligibilityService, membershipCache: membershipCache}
 }
 
 /*
@@ -49,11 +51,20 @@ var (
 
 const actionMembershipAdded = "user.membership.added"
 
+const (
+	publicTiersCacheKey = "portal:membership:public_tiers"
+	publicTiersCacheTTL = 15 * time.Minute
+)
+
 /*
 	Public functions
 */
 
 func (s *MembershipService) GetPublicTiersAndPrices(ctx context.Context) ([]dto.MembershipTierDTO, error) {
+	return cache.GetOrLoad(ctx, s.membershipCache, publicTiersCacheKey, publicTiersCacheTTL, s.loadPublicTiersAndPrices)
+}
+
+func (s *MembershipService) loadPublicTiersAndPrices(ctx context.Context) ([]dto.MembershipTierDTO, error) {
 	tiers, err := s.membershipRepo.GetPublicTiersAndPrices(ctx)
 	if err != nil {
 		return nil, err

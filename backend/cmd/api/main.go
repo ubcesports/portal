@@ -10,6 +10,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/ubcesports/memberships/internal/auth"
+	"github.com/ubcesports/memberships/internal/cache"
 	"github.com/ubcesports/memberships/internal/database"
 	"github.com/ubcesports/memberships/internal/handlers"
 	"github.com/ubcesports/memberships/internal/logging"
@@ -33,6 +34,7 @@ func main() {
 	fx.New(
 		database.Module,
 		auth.Module,
+		cache.Module,
 		repository.Module,
 		service.Module,
 		handlers.Module,

@@ -12,6 +12,9 @@ import (
 	"github.com/ubcesports/memberships/internal/util"
 )
 
+// Public tiers are identical for all callers, so shared caches may reuse them for 15 minutes.
+const publicTiersCacheControl = "public, max-age=900"
+
 type MembershipHandler struct {
 	membershipService *service.MembershipService
 }
@@ -49,6 +52,7 @@ func (h *MembershipHandler) GetPublicTiersWithPrices(w http.ResponseWriter, r *h
 		util.WriteApiResponse(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Unable to load membership tiers", requestID)
 		return
 	}
+	w.Header().Set("Cache-Control", publicTiersCacheControl)
 	util.WriteJson(w, 200, tiers)
 }
 

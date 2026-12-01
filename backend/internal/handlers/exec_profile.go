@@ -18,6 +18,8 @@ type ExecProfileHandler struct {
 	execProfileService *service.ExecProfileService
 }
 
+const execProfilesCacheControl = "public, max-age=900"
+
 func NewExecProfileHandler(execProfileService *service.ExecProfileService) *ExecProfileHandler {
 	return &ExecProfileHandler{execProfileService: execProfileService}
 }
@@ -52,6 +54,7 @@ func (h *ExecProfileHandler) GetExecProfiles(w http.ResponseWriter, r *http.Requ
 	}
 
 	groupedProfiles := groupExecProfilesByDisplayGroup(execProfiles)
+	w.Header().Set("Cache-Control", execProfilesCacheControl)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"execs": groupedProfiles,
