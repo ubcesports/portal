@@ -35,3 +35,16 @@ type LoungeSessionDTO struct {
 type CheckoutSessionRequestDTO struct {
 	CheckedOutBy *string `json:"checked_out_by"`
 }
+
+type LoungeMemberLookupDTO struct {
+	FullName  string  `json:"full_name"`
+	AvatarURL *string `json:"avatar_url"`
+	Email     string  `json:"email"`
+	StudentID *string `json:"student_id"`
+}
+
+type CreateLoungeSessionRequest struct {
+	StudentID string  `json:"student_id"`
+	StationID string  `json:"station_id"`
+	Game      *string `json:"game"`
+}
