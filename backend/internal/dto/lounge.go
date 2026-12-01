@@ -20,21 +20,27 @@ type UpdateLoungeStationRequestDTO struct {
 	Closed *bool   `json:"closed"`
 }
 
+type LoungeSessionDTO struct {
+	ID           string     `json:"id"`
+	UserID       string     `json:"user_id"`
+	MembershipID *string    `json:"membership_id"`
+	StationID    string     `json:"station_id"`
+	CheckInTime  time.Time  `json:"check_in_time"`
+	CheckOutTime *time.Time `json:"check_out_time"`
+	CheckedInBy  string     `json:"checked_in_by"`
+	CheckedOutBy *string    `json:"checked_out_by"`
+	Game         *string    `json:"game"`
+}
+
+type CheckoutSessionRequestDTO struct {
+	CheckedOutBy *string `json:"checked_out_by"`
+}
+
 type LoungeMemberLookupDTO struct {
 	FullName  string  `json:"full_name"`
 	AvatarURL *string `json:"avatar_url"`
 	Email     string  `json:"email"`
 	StudentID *string `json:"student_id"`
-}
-
-type LoungeSessionDTO struct {
-	ID           string    `json:"id"`
-	UserID       string    `json:"user_id"`
-	MembershipID string    `json:"membership_id"`
-	StationID    string    `json:"station_id"`
-	CheckInTime  time.Time `json:"check_in_time"`
-	CheckedInBy  string    `json:"checked_in_by"`
-	Game         *string   `json:"game,omitempty"`
 }
 
 type CreateLoungeSessionRequest struct {
