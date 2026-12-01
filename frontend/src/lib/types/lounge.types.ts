@@ -44,3 +44,21 @@ export type LoungeSession = {
   checked_out_by: string | null;
   game: string | null;
 };
+
+export type CheckInLoungeSessionRequest = {
+  student_id: string;
+  station_id: string;
+  game?: string | null;
+};
+
+export type LoungeMemberLookupFilter =
+  | { full_name: string; student_id?: never; email?: never }
+  | { student_id: string; full_name?: never; email?: never }
+  | { email: string; full_name?: never; student_id?: never };
+
+export type LoungeMemberLookupResult = {
+  full_name: string;
+  avatar_url: string | null;
+  email: string;
+  student_id: string | null;
+};

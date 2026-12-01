@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { BasePage } from "@/components/layout/base-page";
+import { LoungeCheckInSection } from "@/components/lounge/lounge-check-in-section";
 import { LoungeMapSection } from "@/components/lounge/lounge-map-section";
 import { useRequireAdmin } from "@/lib/admin/require.admin";
 
@@ -18,12 +19,16 @@ export default function LoungePage() {
         <div>
           <h1 className="text-2xl font-semibold text-brand-text">Lounge</h1>
           <p className="mt-1 text-sm text-brand-text-subtle">
-            See which stations are free and manage active sessions.
+            Check in members, see which stations are free, and manage active sessions.
           </p>
         </div>
 
         {isAdmin ? (
           <div className="flex flex-col gap-6">
+            <LoungeCheckInSection
+              selectedStationId={selectedStationId}
+              onSelectStation={setSelectedStationId}
+            />
             <LoungeMapSection
               selectedStationId={selectedStationId}
               onSelectStation={setSelectedStationId}

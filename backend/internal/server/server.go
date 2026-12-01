@@ -55,8 +55,6 @@ func provideRouter(params RouterParams) *chi.Mux {
 	r.Get("/membership/tiers", params.MembershipHandler.GetPublicTiersWithPrices)
 	r.Post("/webhooks/stripe", params.StripeWebhookHandler.Handle)
 	r.Get("/exec-profiles", params.ExecProfileHandler.GetExecProfiles)
-	r.Get("/lounge/stations", params.LoungeHandler.GetStations)
-	r.Patch("/lounge/stations/{id}", params.LoungeHandler.UpdateStation)
 
 	// All protected routes
 	r.Group(func(r chi.Router) {
@@ -107,7 +105,11 @@ func provideRouter(params RouterParams) *chi.Mux {
 		r.Get("/admin/analytics/revenue-over-time", params.AnalyticsHandler.GetRevenueOverTime)
 		r.Get("/admin/analytics/export", params.AnalyticsHandler.ExportCSV)
 
-		// Lounge staff actions are admin-only until the lounge permissions from the new roles system land
+		// Lounge staff actions are admin-only until the lounge permissions from the new roles system land.
+		r.Get("/lounge/members/lookup", params.LoungeHandler.GetUsers)
+		r.Post("/lounge/sessions", params.LoungeHandler.CreateSession)
+		r.Get("/lounge/stations", params.LoungeHandler.GetStations)
+		r.Patch("/lounge/stations/{id}", params.LoungeHandler.UpdateStation)
 		r.Get("/lounge/sessions/{session_id}", params.LoungeHandler.GetSessionDetails)
 		r.Post("/lounge/sessions/{session_id}/check-out", params.LoungeHandler.CheckoutSession)
 	})

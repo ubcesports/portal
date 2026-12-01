@@ -557,6 +557,7 @@ type MembershipTier struct {
 	ProgramID       pgtype.UUID
 	ExpirationType  MembershipExpirationType
 	Limitations     []string
+	LoungeAccess    bool
 }
 
 type MembershipTierPrice struct {
@@ -609,6 +610,7 @@ type User struct {
 	IsStudent             bool
 	OnboardingCompletedAt pgtype.Timestamptz
 	AvatarUrl             pgtype.Text
+	AdminNote             pgtype.Text
 }
 
 type UserGroup struct {
