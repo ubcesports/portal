@@ -20,6 +20,10 @@ TICKET_PREFIX = "TASK"
 # ticket 'Done' on if the merged toarget is main.
 DONE_BRANCH = "main"
 
+# only tickets whose Department property has this value are ever updated.
+DEPARTMENT_PROPERTY = "Department"
+DEPARTMENT_VALUE = "Software Development"
+
 TICKET_RE = re.compile(rf"\b{TICKET_PREFIX}-(\d+)\b", re.IGNORECASE)
 
 
@@ -54,6 +58,25 @@ def find_page(db_id, number, token):
         if uid.get("number") == number and (uid.get("prefix") or "").upper() == TICKET_PREFIX:
             return page
     return None
+
+
+def page_title(page):
+    """Return the title text of a Notion page."""
+    for prop in (page.get("properties") or {}).values():
+        if prop.get("type") == "title":
+            return "".join(t.get("plain_text") or "" for t in prop.get("title") or [])
+    return ""
+
+
+def page_departments(page, token):
+    """Return the names of the department pages the ticket's Department relation links to."""
+    prop = (page.get("properties") or {}).get(DEPARTMENT_PROPERTY) or {}
+    if prop.get("type") != "relation":
+        return None
+    names = []
+    for linked in prop.get("relation") or []:
+        names.append(page_title(notion_request("GET", f"/pages/{linked['id']}", token)))
+    return names
 
 
 def compute_status(action, pr):
@@ -128,6 +151,14 @@ def main():
 
     if page.get("archived") or page.get("in_trash"):
         log(f"{TICKET_PREFIX}-{number} is archived/trashed. Skipping.")
+        return 0
+
+    departments = page_departments(page, token)
+    if departments is None:
+        log(f"Property '{DEPARTMENT_PROPERTY}' is missing or not a relation. Skipping.")
+        return 0
+    if DEPARTMENT_VALUE.lower() not in [d.strip().lower() for d in departments]:
+        log(f"{TICKET_PREFIX}-{number} is not a '{DEPARTMENT_VALUE}' ticket (Department: {departments or 'empty'}). Skipping.")
         return 0
 
     prop = (page.get("properties") or {}).get(STATUS_PROPERTY)
