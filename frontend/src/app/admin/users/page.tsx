@@ -14,11 +14,12 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/types/admin.types";
 import { useDebouncedValue } from "@/lib/use-debounced-value.hook";
 import { AdminTablePagination } from "@/components/admin/admin-table-pagination";
 import { AdminTablePage } from "../admin-table-page";
-import { useRequireAdmin } from "@/lib/admin/require.admin";
+import { useRequirePermission } from "@/lib/permissions.hook";
+import { PERMISSIONS } from "@/lib/types/permission.types";
 import { usePagination } from "@/lib/utils/pagination.hook";
 
 export default function UsersPage() {
-  const { isAdmin, isProfilePending } = useRequireAdmin();
+  const { isAllowed, isProfilePending } = useRequirePermission(PERMISSIONS.UsersView);
 
   const [searchMode, setSearchMode] = useState<SearchMode>("full_name");
   const [searchInput, setSearchInput] = useState("");
@@ -40,11 +41,11 @@ export default function UsersPage() {
     filters,
     { limit, offset },
     {
-      enabled: isAdmin,
+      enabled: isAllowed,
     },
   );
   const { data: membershipTierOptions = [] } = useAdminMembershipTierOptions({
-    enabled: isAdmin,
+    enabled: isAllowed,
   });
 
   const { mutate: exportUsers, isPending: isExporting } = useMutation({
@@ -93,7 +94,7 @@ export default function UsersPage() {
     <AdminTablePage
       title="Users"
       description="Search, filter, and export member records."
-      isLoading={isProfilePending || (isAdmin && isPending && !isPlaceholderData)}
+      isLoading={isProfilePending || (isAllowed && isPending && !isPlaceholderData)}
       loadingLabel="Loading users"
       toolbar={
         <UsersToolbar

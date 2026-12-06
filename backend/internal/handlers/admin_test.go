@@ -3,8 +3,10 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
+	"github.com/ubcesports/memberships/internal/auth"
 	"github.com/ubcesports/memberships/internal/database/db"
 	"github.com/ubcesports/memberships/internal/dto"
 )
@@ -136,5 +138,51 @@ func TestSafeCSVCellEscapesFormulaPrefix(t *testing.T) {
 	}
 	if got := safeCSVCell("Sudipto Islam"); got != "Sudipto Islam" {
 		t.Fatalf("expected ordinary text to be unchanged, got %q", got)
+	}
+}
+
+func TestUpdateUserForbiddenReason(t *testing.T) {
+	const self = "11111111-1111-1111-1111-111111111111"
+	const other = "22222222-2222-2222-2222-222222222222"
+	name := "New Name"
+	membershipID := "membership-id"
+	role := dto.RoleType("admin")
+	member := func(granted ...string) updateUserCaller {
+		return updateUserCaller{id: self, has: func(permission string) bool { return slices.Contains(granted, permission) }}
+	}
+	admin := updateUserCaller{id: self, isSystemAdmin: true, has: func(string) bool { return true }}
+
+	tests := []struct {
+		name      string
+		req       dto.AdminUpdateUserRequest
+		caller    updateUserCaller
+		target    string
+		forbidden bool
+	}{
+		{"cancel with memberships.delete only", dto.AdminUpdateUserRequest{CancelMembershipId: &membershipID}, member(auth.PermissionMembershipsDelete), other, false},
+		{"cancel with users.update only", dto.AdminUpdateUserRequest{CancelMembershipId: &membershipID}, member(auth.PermissionUsersUpdate), other, true},
+		{"edit name with users.update", dto.AdminUpdateUserRequest{FullName: &name}, member(auth.PermissionUsersUpdate), other, false},
+		{"edit own name with users.update", dto.AdminUpdateUserRequest{FullName: &name}, member(auth.PermissionUsersUpdate), self, false},
+		{"edit name with memberships.delete only", dto.AdminUpdateUserRequest{FullName: &name}, member(auth.PermissionMembershipsDelete), other, true},
+		{"add group with memberships.delete only", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupCompetitiveTeam}}, member(auth.PermissionMembershipsDelete), other, true},
+		{"add competitive team to another user", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupCompetitiveTeam}}, member(auth.PermissionUsersUpdate), other, false},
+		{"add own competitive team", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupCompetitiveTeam}}, member(auth.PermissionUsersUpdate), self, true},
+		{"own id differs only in case", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupCompetitiveTeam}}, updateUserCaller{id: "AAAAAAAA-1111-1111-1111-111111111111", has: func(string) bool { return true }}, "aaaaaaaa-1111-1111-1111-111111111111", true},
+		{"add executive to another user", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupExecutive}}, member(auth.AllPermissions...), other, true},
+		{"add own executive", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupExecutive}}, member(auth.AllPermissions...), self, true},
+		{"remove board from another user", dto.AdminUpdateUserRequest{GroupsRemove: []dto.GroupType{dto.GroupBoard}}, member(auth.AllPermissions...), other, true},
+		{"admin adds director", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupDirector}}, admin, other, false},
+		{"admin changes own groups", dto.AdminUpdateUserRequest{GroupsAdd: []dto.GroupType{dto.GroupExecutive}}, admin, self, false},
+		{"role change by non-admin", dto.AdminUpdateUserRequest{Role: &role}, member(auth.AllPermissions...), other, true},
+		{"role change by admin", dto.AdminUpdateUserRequest{Role: &role}, admin, other, false},
+		{"name and cancel need both", dto.AdminUpdateUserRequest{FullName: &name, CancelMembershipId: &membershipID}, member(auth.PermissionUsersUpdate), other, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := updateUserForbiddenReason(tt.req, tt.caller, tt.target)
+			if (got != "") != tt.forbidden {
+				t.Fatalf("forbidden reason = %q, want forbidden=%v", got, tt.forbidden)
+			}
+		})
 	}
 }

@@ -4,6 +4,10 @@ import { Ban, Loader2 } from "lucide-react";
 import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/action-button";
+import { useCan } from "@/lib/permissions.hook";
+import { PermissionButton } from "@/components/permission-button";
+import { PERMISSIONS } from "@/lib/types/permission.types";
+
 import { DetailRow } from "@/components/detail-row";
 import { StatusBadge } from "@/components/status-badge";
 import { SurfacePanel } from "@/components/surface-panel";
@@ -84,6 +88,7 @@ export function UserMembershipsPanel({
   onSave,
   isSaving,
 }: UserMembershipsPanelProps) {
+  const { can } = useCan();
   const [pendingCancellationId, setPendingCancellationId] = useState<string | null>(null);
 
   const activeMemberships = memberships.filter(
@@ -111,7 +116,7 @@ export function UserMembershipsPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <OfflineMembershipForm userId={userId} />
+      {can(PERMISSIONS.MembershipsCreate) ? <OfflineMembershipForm userId={userId} /> : null}
 
       <SurfacePanel className="bg-transparent">
         <div className="border-b border-brand-border px-5 py-4">
@@ -159,13 +164,14 @@ export function UserMembershipsPanel({
                         </ActionButton>
                       </>
                     ) : (
-                      <ActionButton
+                      <PermissionButton
+                        requires={PERMISSIONS.MembershipsDelete}
                         onClick={() => setPendingCancellationId(membership.id)}
                         disabled={isSaving || pendingCancellationId !== null}
                         icon={<Ban aria-hidden="true" className="size-4" />}
                       >
                         Cancel membership
-                      </ActionButton>
+                      </PermissionButton>
                     )}
                   </div>
                 </div>

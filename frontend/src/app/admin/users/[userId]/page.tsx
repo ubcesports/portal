@@ -1,18 +1,20 @@
 "use client";
 
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Lock } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { use, useEffect, type ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { isAxiosError } from "axios";
 import { UserMembershipsPanel } from "@/components/admin/users/user-memberships-panel";
 import { UserProfilePanel } from "@/components/admin/users/user-profile-panel";
+import { UserCustomRolesPanel } from "@/components/admin/users/user-custom-roles-panel";
 import { AdminExecProfilePanel } from "@/components/admin/users/admin-exec-profile-panel";
 import { BasePage } from "@/components/layout/base-page";
 import { MembershipLoadError } from "@/components/membership/membership-load-error";
 import { useUpdateUser, useUser, useUserMemberships } from "@/lib/admin/admin.hook";
 import type { UpdateUserRequest } from "@/lib/types/admin.types";
-import { useProfile } from "@/lib/profile.hook";
+import { lockedReason, useRequirePermission } from "@/lib/permissions.hook";
+import { PERMISSIONS } from "@/lib/types/permission.types";
+import { EXEC_GROUPS } from "@/lib/types/user.types";
 
 type AdminUserDetailPageProps = {
   params: Promise<{ userId: string }>;
@@ -32,34 +34,26 @@ function CenteredPanel({ children }: { children: ReactNode }) {
 
 export default function AdminUserDetailPage({ params }: AdminUserDetailPageProps) {
   const { userId } = use(params);
-  const router = useRouter();
-  const { data: profile, isPending: isProfilePending } = useProfile();
-
-  const isAdmin = profile?.role === "admin";
-
-  useEffect(() => {
-    if (!isProfilePending && profile && profile.role !== "admin") {
-      router.replace("/403");
-    }
-  }, [isProfilePending, profile, router]);
+  const { isAllowed, isProfilePending, can } = useRequirePermission(PERMISSIONS.UsersView);
+  const canViewMemberships = can(PERMISSIONS.MembershipsView);
 
   const {
     data: user,
     isPending: isUserPending,
     error: userError,
-  } = useUser(userId, { enabled: isAdmin });
+  } = useUser(userId, { enabled: isAllowed });
   const {
     data: memberships,
     isPending: areMembershipsPending,
     isError: membershipsError,
     isFetching: membershipsFetching,
     refetch: refetchMemberships,
-  } = useUserMemberships(userId, { enabled: isAdmin });
+  } = useUserMemberships(userId, { enabled: canViewMemberships });
   const { mutateAsync: updateUser, isPending: isSaving } = useUpdateUser(userId);
 
   const handleSave = (body: UpdateUserRequest) => updateUser(body);
 
-  if (isProfilePending || (isAdmin && isUserPending && !userError)) {
+  if (isProfilePending || (isAllowed && isUserPending && !userError)) {
     return (
       <CenteredPanel>
         <div className="flex items-center gap-3 text-brand-text-muted">
@@ -70,7 +64,7 @@ export default function AdminUserDetailPage({ params }: AdminUserDetailPageProps
     );
   }
 
-  if (!isAdmin) {
+  if (!isAllowed) {
     return null;
   }
 
@@ -99,9 +93,7 @@ export default function AdminUserDetailPage({ params }: AdminUserDetailPageProps
     return null;
   }
 
-  const hasExecGroup = user.groups.some((group) =>
-    ["executive", "director", "board"].includes(group),
-  );
+  const hasExecGroup = user.groups.some((group) => EXEC_GROUPS.includes(group));
 
   return (
     <BasePage>
@@ -117,9 +109,16 @@ export default function AdminUserDetailPage({ params }: AdminUserDetailPageProps
 
           <UserProfilePanel user={user} onSave={handleSave} isSaving={isSaving} />
 
+          <UserCustomRolesPanel user={user} />
+
           {hasExecGroup && <AdminExecProfilePanel userId={userId} />}
 
-          {areMembershipsPending ? (
+          {!canViewMemberships ? (
+            <div className="flex items-center gap-3 border border-brand-border px-5 py-6 text-sm text-brand-text-muted">
+              <Lock aria-hidden="true" className="size-4" />
+              <span>Memberships are hidden. {lockedReason(PERMISSIONS.MembershipsView)}.</span>
+            </div>
+          ) : areMembershipsPending ? (
             <div className="flex items-center gap-3 border border-brand-border px-5 py-6 text-sm text-brand-text-muted">
               <Loader2 aria-hidden="true" className="size-4 animate-spin" />
               <span>Loading memberships</span>

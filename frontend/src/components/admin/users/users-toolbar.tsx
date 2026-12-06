@@ -1,5 +1,7 @@
 import { Download, Loader2 } from "lucide-react";
-import { ActionButton } from "@/components/action-button";
+import { PermissionButton } from "@/components/permission-button";
+import { PERMISSIONS } from "@/lib/types/permission.types";
+
 import type {
   AdminMembershipTierOption,
   AdminUserFilters,
@@ -153,7 +155,8 @@ export function UsersToolbar({
             onClick={onResetFilters}
             disabled={!hasActiveFilters(filters)}
           />
-          <ActionButton
+          <PermissionButton
+            requires={PERMISSIONS.UsersExport}
             onClick={onExport}
             disabled={total === 0 || isExporting}
             loading={isExporting}
@@ -161,7 +164,7 @@ export function UsersToolbar({
             loadingIcon={<Loader2 aria-hidden="true" className="size-4 animate-spin" />}
           >
             {isExporting ? "Exporting" : "Export CSV"}
-          </ActionButton>
+          </PermissionButton>
         </div>
       </div>
     </ToolbarContainer>

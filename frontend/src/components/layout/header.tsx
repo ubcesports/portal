@@ -6,6 +6,7 @@ import {
   Logs,
   LogOut,
   Menu,
+  ShieldCheck,
   TicketCheck,
   UserRound,
   UsersRound,
@@ -15,6 +16,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useOptionalProfile } from "@/lib/profile.hook";
 import { useSignOut } from "@/lib/use-sign-out.hook";
+import {
+  hasPermission,
+  type AccessRequirement,
+  type PermissionHolder,
+} from "@/lib/permissions.hook";
+import { PERMISSIONS } from "@/lib/types/permission.types";
 import { cn } from "@/lib/utils/cn";
 import { getInitials } from "@/lib/utils/formatting";
 
@@ -43,8 +50,54 @@ function DropdownLink({
   );
 }
 
-/** Renders the expandable admin links for users, audit logs, and analytics. */
-function AdminMenuLinks() {
+type AdminLink = {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  /* Must match what the linked page passes to useRequirePermission. */
+  requires: AccessRequirement;
+};
+
+const adminLinks: AdminLink[] = [
+  {
+    href: "/admin/users",
+    label: "Users",
+    icon: <UsersRound aria-hidden="true" className="size-4" />,
+    requires: PERMISSIONS.UsersView,
+  },
+  {
+    href: "/admin/audit-logs",
+    label: "Audit logs",
+    icon: <Logs aria-hidden="true" className="size-4" />,
+    requires: PERMISSIONS.AuditLogsView,
+  },
+  {
+    href: "/admin/membership-invitations",
+    label: "Membership Invitations",
+    icon: <TicketCheck aria-hidden="true" className="size-4" />,
+    requires: PERMISSIONS.MembershipInvitationsView,
+  },
+  {
+    href: "/admin/roles",
+    label: "Roles",
+    icon: <ShieldCheck aria-hidden="true" className="size-4" />,
+    requires: "system_admin",
+  },
+  {
+    href: "/admin/analytics",
+    label: "Analytics",
+    icon: <BarChart3 aria-hidden="true" className="size-4" />,
+    requires: PERMISSIONS.AnalyticsView,
+  },
+];
+
+/** Renders the expandable admin links the caller has access to, or nothing. */
+function AdminMenuLinks({ profile }: { profile: PermissionHolder }) {
+  const visibleLinks = adminLinks.filter((link) => hasPermission(profile, link.requires));
+  if (visibleLinks.length === 0) {
+    return null;
+  }
+
   return (
     <div className="border-t border-brand-border p-1.5">
       <details className="group/admin">
@@ -57,30 +110,11 @@ function AdminMenuLinks() {
           />
         </summary>
         <div className="mt-1 ml-3 border-l border-brand-border">
-          <DropdownLink
-            href="/admin/users"
-            icon={<UsersRound aria-hidden="true" className="size-4" />}
-          >
-            Users
-          </DropdownLink>
-          <DropdownLink
-            href="/admin/audit-logs"
-            icon={<Logs aria-hidden="true" className="size-4" />}
-          >
-            Audit logs
-          </DropdownLink>
-          <DropdownLink
-            href="/admin/membership-invitations"
-            icon={<TicketCheck aria-hidden="true" className="size-4" />}
-          >
-            Membership Invitations
-          </DropdownLink>
-          <DropdownLink
-            href="/admin/analytics"
-            icon={<BarChart3 aria-hidden="true" className="size-4" />}
-          >
-            Analytics
-          </DropdownLink>
+          {visibleLinks.map((link) => (
+            <DropdownLink key={link.href} href={link.href} icon={link.icon}>
+              {link.label}
+            </DropdownLink>
+          ))}
         </div>
       </details>
     </div>
@@ -172,7 +206,7 @@ export function Header() {
                 >
                   My profile
                 </DropdownLink>
-                {profile.role === "admin" ? <AdminMenuLinks /> : null}
+                <AdminMenuLinks profile={profile} />
                 <div className="border-t border-brand-border p-1.5">
                   <button
                     type="button"
@@ -282,7 +316,7 @@ export function Header() {
                 >
                   My profile
                 </DropdownLink>
-                {profile.role === "admin" ? <AdminMenuLinks /> : null}
+                <AdminMenuLinks profile={profile} />
                 <div className="border-t border-brand-border p-1.5">
                   <button
                     type="button"

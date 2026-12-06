@@ -7,7 +7,8 @@ import { AuditLogsToolbar } from "@/components/admin/audit-logs/audit-logs-toolb
 import { AuditLogsTable } from "@/components/admin/audit-logs/audit-logs-table";
 import { useDebouncedValue } from "@/lib/use-debounced-value.hook";
 import { usePagination } from "@/lib/utils/pagination.hook";
-import { useRequireAdmin } from "@/lib/admin/require.admin";
+import { useRequirePermission } from "@/lib/permissions.hook";
+import { PERMISSIONS } from "@/lib/types/permission.types";
 import { AdminTablePage } from "../admin-table-page";
 import { AdminTablePagination } from "@/components/admin/admin-table-pagination";
 import { toast } from "sonner";
@@ -18,7 +19,7 @@ export default function AuditLogsPage() {
   const [searchInput, setSearchInput] = useState<string>("");
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
 
-  const { isAdmin, isProfilePending } = useRequireAdmin();
+  const { isAllowed, isProfilePending } = useRequirePermission(PERMISSIONS.AuditLogsView);
 
   const { offset, limit, setOffset, changeLimit } = usePagination(
     debouncedSearch,
@@ -29,7 +30,7 @@ export default function AuditLogsPage() {
     debouncedSearch,
     { limit, offset },
     {
-      enabled: isAdmin,
+      enabled: isAllowed,
     },
   );
 
@@ -48,7 +49,7 @@ export default function AuditLogsPage() {
     <AdminTablePage
       title="Audit Logs"
       description="View the audit logs of user actions."
-      isLoading={isProfilePending || (isAdmin && isPending && !isPlaceholderData)}
+      isLoading={isProfilePending || (isAllowed && isPending && !isPlaceholderData)}
       loadingLabel="Loading audit logs"
       toolbar={
         <AuditLogsToolbar

@@ -153,3 +153,24 @@ func TestDescribeRoleUpdate(t *testing.T) {
 		t.Fatalf("unexpected description:\n got: %s\nwant: %s", got, want)
 	}
 }
+
+func TestNormalizeRoleAddsPermissionDependencies(t *testing.T) {
+	created, err := normalizeCreateRole(dto.CreateRoleRequest{
+		Name:           "Treasurer",
+		PermissionKeys: []string{"memberships.create", "analytics.export"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(created.PermissionKeys, ","); got != "memberships.create,memberships.view,users.view,analytics.export,analytics.view" {
+		t.Fatalf("create permission keys = %s", got)
+	}
+
+	updated, err := normalizeUpdateRole(dto.UpdateRoleRequest{PermissionKeys: &[]string{"users.export"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(*updated.PermissionKeys, ","); got != "users.export,users.view" {
+		t.Fatalf("update permission keys = %s", got)
+	}
+}

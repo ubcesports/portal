@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/ubcesports/memberships/internal/auth"
 	"github.com/ubcesports/memberships/internal/database/db"
 	"github.com/ubcesports/memberships/internal/dto"
 	"github.com/ubcesports/memberships/internal/repository"
@@ -22,6 +23,7 @@ var (
 	ErrInvalidRole           = errors.New("Invalid role")
 	ErrInvalidRolePermission = errors.New("Invalid role permission")
 	ErrRoleUserNotFound      = errors.New("User not found")
+	ErrInvalidRoleUser       = errors.New("Invalid user ID")
 	ErrRoleAlreadyAssigned   = errors.New("This user already has this role")
 	ErrRoleNotAssigned       = errors.New("This user does not have this role")
 )
@@ -64,6 +66,29 @@ func (s *RoleService) GetByID(ctx context.Context, id string) (*dto.RoleDetailsR
 // GetForUser returns the user's roles with their permission keys.
 func (s *RoleService) GetForUser(ctx context.Context, userID string) ([]dto.UserRolePermissions, error) {
 	return s.repository.GetForUser(ctx, userID)
+}
+
+// GetUserRoles returns the roles assigned to an existing user. Callers must
+// check that the requester may see this user's roles first.
+func (s *RoleService) GetUserRoles(ctx context.Context, userID string) ([]dto.UserRolePermissions, error) {
+	userID = strings.TrimSpace(userID)
+	if _, err := util.GetValidatedUUID(userID); err != nil {
+		return nil, ErrInvalidRoleUser
+	}
+	if _, err := s.repository.GetAssigneeName(ctx, userID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrRoleUserNotFound
+		}
+		return nil, fmt.Errorf("get user: %w", err)
+	}
+	roles, err := s.repository.GetForUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if roles == nil {
+		roles = []dto.UserRolePermissions{}
+	}
+	return roles, nil
 }
 
 func (s *RoleService) Create(
@@ -216,7 +241,7 @@ func (s *RoleService) AssignUser(
 		return s.auditRoleFailure(ctx, actorUserID, actionRoleAssigned, requestID, failureDescription, ErrInvalidRole)
 	}
 	if _, err := util.GetValidatedUUID(request.UserID); err != nil {
-		return s.auditRoleFailure(ctx, actorUserID, actionRoleAssigned, requestID, failureDescription, ErrInvalidRole)
+		return s.auditRoleFailure(ctx, actorUserID, actionRoleAssigned, requestID, failureDescription, ErrInvalidRoleUser)
 	}
 
 	err := s.repository.WithTx(ctx, func(repo repository.RoleStore) error {
@@ -272,7 +297,7 @@ func (s *RoleService) UnassignUser(
 		return s.auditRoleFailure(ctx, actorUserID, actionRoleUnassigned, requestID, failureDescription, ErrInvalidRole)
 	}
 	if _, err := util.GetValidatedUUID(userID); err != nil {
-		return s.auditRoleFailure(ctx, actorUserID, actionRoleUnassigned, requestID, failureDescription, ErrInvalidRole)
+		return s.auditRoleFailure(ctx, actorUserID, actionRoleUnassigned, requestID, failureDescription, ErrInvalidRoleUser)
 	}
 
 	err := s.repository.WithTx(ctx, func(repo repository.RoleStore) error {
@@ -417,8 +442,9 @@ func validateRoleDisplayOrder(displayOrder *int32) error {
 	return nil
 }
 
-// normalizePermissionKeys trims and de-duplicates keys, keeping order. Unknown
-// keys fail the role_permissions foreign key (see roleError).
+// normalizePermissionKeys trims and de-duplicates keys, keeping order, and adds
+// the permissions they depend on (auth.PermissionDependencies). Unknown keys
+// fail the role_permissions foreign key (see roleError).
 func normalizePermissionKeys(keys []string) ([]string, error) {
 	normalized := make([]string, 0, len(keys))
 	seen := make(map[string]struct{}, len(keys))
@@ -433,7 +459,7 @@ func normalizePermissionKeys(keys []string) ([]string, error) {
 		seen[key] = struct{}{}
 		normalized = append(normalized, key)
 	}
-	return normalized, nil
+	return auth.WithDependencies(normalized), nil
 }
 
 func roleError(err error) error {

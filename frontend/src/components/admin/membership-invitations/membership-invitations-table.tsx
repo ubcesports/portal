@@ -3,6 +3,8 @@
 import { Loader2, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { ActionButton } from "@/components/action-button";
+import { PermissionButton } from "@/components/permission-button";
+import { PERMISSIONS } from "@/lib/types/permission.types";
 import { StatusBadge } from "@/components/status-badge";
 import { formatOptionalTime } from "@/components/admin/admin-table-cells";
 import { DataTable, type Column } from "@/components/admin/admin-data-table";
@@ -138,7 +140,8 @@ export function MembershipInvitationsTable({
         }
 
         return (
-          <ActionButton
+          <PermissionButton
+            requires={PERMISSIONS.MembershipInvitationsDelete}
             aria-label={`Delete invitation for ${invitation.email}`}
             onClick={() => setConfirmingID(invitation.id)}
             disabled={deletingID !== null}
@@ -146,7 +149,7 @@ export function MembershipInvitationsTable({
             className="h-9 border-red-400/30 px-3 text-red-200 hover:border-red-300 hover:bg-red-400/10"
           >
             Delete
-          </ActionButton>
+          </PermissionButton>
         );
       },
     });

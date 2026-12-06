@@ -1,4 +1,6 @@
-import { ActionButton } from "@/components/action-button";
+import { PermissionButton } from "@/components/permission-button";
+import { PERMISSIONS } from "@/lib/types/permission.types";
+
 import { ResetButton } from "@/components/toolbar/reset-button";
 import { SearchField } from "@/components/toolbar/search-field";
 import { ToolbarContainer } from "@/components/toolbar/toolbar-container";
@@ -33,7 +35,8 @@ export function AuditLogsToolbar({
         />
         <div className="flex flex-wrap gap-2">
           <ResetButton label="Reset search" onClick={onResetSearch} disabled={searchInput === ""} />
-          <ActionButton
+          <PermissionButton
+            requires={PERMISSIONS.AuditLogsExport}
             onClick={onExport}
             disabled={total === 0 || isExporting}
             loading={isExporting}
@@ -41,7 +44,7 @@ export function AuditLogsToolbar({
             loadingIcon={<Loader2 aria-hidden="true" className="size-4 animate-spin" />}
           >
             {isExporting ? "Exporting" : "Export CSV"}
-          </ActionButton>
+          </PermissionButton>
         </div>
       </ToolbarRow>
     </ToolbarContainer>
