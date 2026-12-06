@@ -9,6 +9,7 @@ import { BasePage } from "@/components/layout/base-page";
 import { MembershipHistoryItem } from "@/components/membership/membership-history-item";
 import { MembershipLoadError } from "@/components/membership/membership-load-error";
 import { ExecProfilePanel } from "@/components/profile/exec-profile-panel";
+import { ProfileRoles } from "@/components/profile/profile-roles";
 import { StatusBadge } from "@/components/status-badge";
 import { SummaryTile } from "@/components/summary-tile";
 import { SurfacePanel } from "@/components/surface-panel";
@@ -19,6 +20,7 @@ import { getGroupBadgeClass, titleCase } from "@/lib/utils/groups";
 import { useProfile } from "@/lib/profile.hook";
 import { useAllMemberships } from "@/lib/membership.hook";
 import type { Membership } from "@/lib/types/membership.types";
+import { EXEC_GROUPS } from "@/lib/types/user.types";
 import Image from "next/image";
 
 const ZETROVA_ACCOUNT_URL =
@@ -93,8 +95,7 @@ export default function ProfilePage() {
   const activeMemberships = memberships?.filter(isActiveMembership) ?? [];
   const membershipHistory =
     memberships?.filter((membership) => !isActiveMembership(membership)) ?? [];
-  const isExecutive =
-    profile?.groups.some((group) => ["executive", "director", "board"].includes(group)) ?? false;
+  const isExecutive = profile?.groups.some((group) => EXEC_GROUPS.includes(group)) ?? false;
 
   const studentBadge = profile?.isStudent ? (
     <StatusBadge tone="success">Student</StatusBadge>
@@ -190,6 +191,7 @@ export default function ProfilePage() {
                         }
                         tone="default"
                       />
+                      <SummaryTile label="Roles" detail={<ProfileRoles roles={profile.roles} />} />
                     </div>
                   </SurfacePanel>
 

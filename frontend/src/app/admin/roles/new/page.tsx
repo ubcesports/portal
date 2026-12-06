@@ -7,12 +7,12 @@ import { toast } from "sonner";
 import { RoleForm } from "@/components/admin/roles/role-form";
 import { BasePage } from "@/components/layout/base-page";
 import { useCreateRole } from "@/lib/admin/admin.roles.hook";
-import { useRequireAdmin } from "@/lib/admin/require.admin";
+import { useRequirePermission } from "@/lib/permissions.hook";
 import type { CreateRoleRequest } from "@/lib/types/role.types";
 
 export default function NewRolePage() {
   const router = useRouter();
-  const { isAdmin, isProfilePending } = useRequireAdmin();
+  const { isAllowed: isAdmin, isProfilePending } = useRequirePermission("system_admin");
   const createRole = useCreateRole();
 
   const handleCreate = async (body: CreateRoleRequest) => {

@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { ActionButton } from "@/components/action-button";
 import { SurfacePanel } from "@/components/surface-panel";
 import { useAdminExecProfile, useUpdateAdminExecProfile } from "@/lib/admin/admin.hook";
+import { useCan } from "@/lib/permissions.hook";
+import { PermissionButton } from "@/components/permission-button";
+import { PERMISSIONS } from "@/lib/types/permission.types";
 import type { AdminExecProfile, UpdateAdminExecProfileRequest } from "@/lib/types/admin.types";
 import type { ExecDisplayGroup } from "@/lib/types/exec-profile.types";
 
@@ -26,6 +29,8 @@ type ExecDisplaySettingsFormProps = {
 };
 
 function ExecDisplaySettingsForm({ userId, profile }: ExecDisplaySettingsFormProps) {
+  const { can } = useCan();
+  const canEdit = can(PERMISSIONS.ExecProfilesUpdate);
   const [displayGroup, setDisplayGroup] = useState(profile.display_group);
   const [displayOrder, setDisplayOrder] = useState(String(profile.display_order));
   const { mutateAsync: updateProfile, isPending } = useUpdateAdminExecProfile(userId);
@@ -73,7 +78,7 @@ function ExecDisplaySettingsForm({ userId, profile }: ExecDisplaySettingsFormPro
           <select
             value={displayGroup}
             onChange={(event) => setDisplayGroup(event.target.value as ExecDisplayGroup)}
-            disabled={isPending}
+            disabled={isPending || !canEdit}
             className={FIELD_CLASS_NAME}
           >
             {DISPLAY_GROUP_OPTIONS.map((option) => (
@@ -93,12 +98,13 @@ function ExecDisplaySettingsForm({ userId, profile }: ExecDisplaySettingsFormPro
             inputMode="numeric"
             value={displayOrder}
             onChange={(event) => setDisplayOrder(event.target.value)}
-            disabled={isPending}
+            disabled={isPending || !canEdit}
             className={FIELD_CLASS_NAME}
           />
         </label>
 
-        <ActionButton
+        <PermissionButton
+          requires={PERMISSIONS.ExecProfilesUpdate}
           type="submit"
           disabled={!isDirty || !validOrder}
           loading={isPending}
@@ -107,7 +113,7 @@ function ExecDisplaySettingsForm({ userId, profile }: ExecDisplaySettingsFormPro
           className="h-11 border-brand-primary bg-brand-primary hover:border-brand-primary-hover hover:bg-brand-primary-hover"
         >
           Save settings
-        </ActionButton>
+        </PermissionButton>
       </div>
 
       <p className="text-xs text-brand-text-subtle">

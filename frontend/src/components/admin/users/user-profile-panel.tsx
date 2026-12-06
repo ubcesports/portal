@@ -5,10 +5,14 @@ import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/action-button";
+import { lockedReason, useCan } from "@/lib/permissions.hook";
+import { PermissionButton } from "@/components/permission-button";
+import { PERMISSIONS } from "@/lib/types/permission.types";
+
 import { DetailRow } from "@/components/detail-row";
 import { StatusBadge } from "@/components/status-badge";
 import { SurfacePanel } from "@/components/surface-panel";
-import type { GroupType, RoleType, User } from "@/lib/types/user.types";
+import { EXEC_GROUPS, type GroupType, type RoleType, type User } from "@/lib/types/user.types";
 import type { UpdateUserRequest } from "@/lib/types/admin.types";
 import { GROUP_OPTIONS, ROLE_OPTIONS } from "@/lib/types/admin.types";
 import { formatTime, getInitials } from "@/lib/utils/formatting";
@@ -112,6 +116,23 @@ export function validateDraft(draft: Draft): string | null {
 }
 
 export function UserProfilePanel({ user, onSave, isSaving }: UserProfilePanelProps) {
+  const { can, viewerId } = useCan();
+  const isSystemAdmin = can("system_admin");
+  const isSelf = viewerId === user.id;
+
+  /* Mirrors updateUserForbiddenReason in the backend, which enforces it. */
+  const getGroupLockReason = (group: GroupType): string | undefined => {
+    if (group === "member") {
+      return "Every user is a member";
+    }
+    if (isSystemAdmin) {
+      return undefined;
+    }
+    if (EXEC_GROUPS.includes(group)) {
+      return lockedReason("system_admin");
+    }
+    return isSelf ? "You cannot change your own groups" : undefined;
+  };
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => toDraft(user));
 
@@ -199,13 +220,14 @@ export function UserProfilePanel({ user, onSave, isSaving }: UserProfilePanelPro
             </ActionButton>
           </div>
         ) : (
-          <ActionButton
+          <PermissionButton
+            requires={PERMISSIONS.UsersUpdate}
             onClick={startEditing}
             className="shrink-0"
             icon={<Pencil aria-hidden="true" className="size-4" />}
           >
             Edit
-          </ActionButton>
+          </PermissionButton>
         )}
       </div>
 
@@ -281,7 +303,8 @@ export function UserProfilePanel({ user, onSave, isSaving }: UserProfilePanelPro
         </DetailRow>
 
         <DetailRow label="System role">
-          {isEditing ? (
+          {/* Only system admins may change a system role. */}
+          {isEditing && can("system_admin") ? (
             <select
               value={draft.role}
               onChange={(event) =>
@@ -307,8 +330,8 @@ export function UserProfilePanel({ user, onSave, isSaving }: UserProfilePanelPro
             <div className="flex flex-wrap gap-2">
               {GROUP_OPTIONS.map((option) => {
                 const isSelected = draft.groups.includes(option.value);
-                // Membership in the member group is permanent.
-                const isLocked = option.value === "member";
+                const lockReason = getGroupLockReason(option.value);
+                const isLocked = lockReason !== undefined;
 
                 return (
                   <button
@@ -316,7 +339,7 @@ export function UserProfilePanel({ user, onSave, isSaving }: UserProfilePanelPro
                     type="button"
                     disabled={isLocked}
                     onClick={() => toggleGroup(option.value)}
-                    title={isLocked ? "Every user is a member" : undefined}
+                    title={lockReason}
                     className={`inline-flex min-h-7 items-center border px-2 text-xs font-semibold transition ${
                       isSelected
                         ? getGroupBadgeClass(option.value)

@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/ubcesports/memberships/internal/auth"
 	"github.com/ubcesports/memberships/internal/dto"
 	"github.com/ubcesports/memberships/internal/service"
 	"github.com/ubcesports/memberships/internal/util"
@@ -34,7 +35,8 @@ Returns:
 
 	response body containing the current user's profile under the "user" key (HTTP 200).
 	The profile includes "roles": the custom roles assigned to the user, each with
-	its id, name and permission_keys.
+	its id, name and permission_keys, and "permissions": every permission the user
+	holds (all of them for admins).
 
 Raises:
 
@@ -83,6 +85,12 @@ func (h *ProfileHandler) GetCurrentProfile(w http.ResponseWriter, r *http.Reques
 		roles = []dto.UserRolePermissions{}
 	}
 	profile.Roles = roles
+
+	var granted []string
+	for _, role := range roles {
+		granted = append(granted, role.PermissionKeys...)
+	}
+	profile.Permissions = auth.EffectivePermissions(string(profile.Role), granted)
 
 	util.WriteJson(w, http.StatusOK, map[string]dto.ProfileDTO{"user": *profile})
 }

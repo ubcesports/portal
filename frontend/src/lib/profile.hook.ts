@@ -17,6 +17,7 @@ async function fetchProfile(signal?: AbortSignal) {
   const { user } = response.data;
 
   return {
+    id: user.id,
     name: user.full_name,
     email: user.email,
     emailVerifiedAt: user.email_verified_at ? new Date(user.email_verified_at) : undefined,
@@ -28,6 +29,8 @@ async function fetchProfile(signal?: AbortSignal) {
     isStudent: user.is_student,
     studentId: user.student_id ?? undefined,
     role: user.role,
+    roles: user.roles ?? [],
+    permissions: new Set(user.permissions ?? []),
     createdAt: new Date(user.created_at),
     updatedAt: new Date(user.updated_at),
   };

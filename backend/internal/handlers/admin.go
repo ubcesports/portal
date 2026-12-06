@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -368,7 +369,9 @@ Raises:
 
 	400: invalid request body or validation error
 	401: user is not authenticated
-	403: user is not an admin
+	403: caller lacks the permission a field needs: users.update for profile fields
+	     and groups, memberships.delete for cancel_membership_id, and system admin
+	     for role, exec groups (executive, director, board) or their own groups
 	404: target user does not exist
 	409: conflict, e.g. reinstating while another membership is active
 	500: the user could not be updated
@@ -395,13 +398,14 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Some fields need more than users.update. Only admins may change roles.
-	if updateUserRequest.Role != nil && !auth.IsSystemAdmin(r.Context()) {
-		util.WriteApiResponse(w, http.StatusForbidden, "FORBIDDEN", "Only admins can change a user's role.", requestId)
-		return
+	// The route lets in users.update or memberships.delete; each field needs its own.
+	caller := updateUserCaller{
+		id:            actorId,
+		isSystemAdmin: auth.IsSystemAdmin(r.Context()),
+		has:           func(permission string) bool { return auth.HasPermission(r.Context(), permission) },
 	}
-	if updateUserRequest.CancelMembershipId != nil && !auth.HasPermission(r.Context(), auth.PermissionMembershipsDelete) {
-		util.WriteApiResponse(w, http.StatusForbidden, "FORBIDDEN", "You do not have permission to cancel memberships.", requestId)
+	if message := updateUserForbiddenReason(updateUserRequest, caller, targetUserId); message != "" {
+		util.WriteApiResponse(w, http.StatusForbidden, "FORBIDDEN", message, requestId)
 		return
 	}
 
@@ -1019,4 +1023,42 @@ func safeCSVCell(value string) string {
 		return value
 	}
 	return "'" + value
+}
+
+// updateUserCaller is who is asking to update a user, for updateUserForbiddenReason.
+type updateUserCaller struct {
+	id            string
+	isSystemAdmin bool
+	has           func(permission string) bool
+}
+
+// updateUserForbiddenReason returns why the caller may not apply this update to
+// the target user, or "" if they may. Profile fields and groups need
+// users.update and a cancellation needs memberships.delete. Only system admins
+// may change a system role, add or remove an exec group (those unlock exec
+// routes and the public roster), or change their own groups.
+func updateUserForbiddenReason(req dto.AdminUpdateUserRequest, caller updateUserCaller, targetUserID string) string {
+	changesGroups := len(req.GroupsAdd) > 0 || len(req.GroupsRemove) > 0
+	changesProfile := changesGroups || req.FullName != nil || req.StudentID != nil || req.IsStudent != nil
+	changesExecGroup := slices.ContainsFunc(req.GroupsAdd, isExecGroup) ||
+		slices.ContainsFunc(req.GroupsRemove, isExecGroup)
+	isSelf := strings.EqualFold(strings.TrimSpace(caller.id), strings.TrimSpace(targetUserID))
+
+	switch {
+	case req.Role != nil && !caller.isSystemAdmin:
+		return "Only admins can change a user's role."
+	case changesExecGroup && !caller.isSystemAdmin:
+		return "Only admins can add or remove the executive, director or board groups."
+	case changesGroups && isSelf && !caller.isSystemAdmin:
+		return "You cannot change your own groups."
+	case changesProfile && !caller.has(auth.PermissionUsersUpdate):
+		return "You do not have permission to edit users."
+	case req.CancelMembershipId != nil && !caller.has(auth.PermissionMembershipsDelete):
+		return "You do not have permission to cancel memberships."
+	}
+	return ""
+}
+
+func isExecGroup(group dto.GroupType) bool {
+	return slices.Contains(dto.ExecGroups, group)
 }

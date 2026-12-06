@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
-import { ActionButton } from "@/components/action-button";
+import { PermissionButton } from "@/components/permission-button";
+import { PERMISSIONS } from "@/lib/types/permission.types";
+
 import { ToolbarContainer } from "@/components/toolbar/toolbar-container";
 import { ToolbarRow } from "@/components/toolbar/toolbar-row";
 import { SelectField } from "@/components/toolbar/select-option";
@@ -183,7 +185,8 @@ export function AnalyticsFiltersToolbar({
           onClick={onReset}
           disabled={!hasActiveFilters(filters)}
         />
-        <ActionButton
+        <PermissionButton
+          requires={PERMISSIONS.AnalyticsExport}
           onClick={onExport}
           disabled={isExporting}
           loading={isExporting}
@@ -191,7 +194,7 @@ export function AnalyticsFiltersToolbar({
           loadingIcon={<Loader2 aria-hidden="true" className="size-4 animate-spin" />}
         >
           {isExporting ? "Exporting" : "Export CSV"}
-        </ActionButton>
+        </PermissionButton>
       </div>
     </ToolbarContainer>
   );

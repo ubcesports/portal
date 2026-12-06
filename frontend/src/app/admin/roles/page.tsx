@@ -8,12 +8,12 @@ import { SearchField } from "@/components/toolbar/search-field";
 import { ToolbarContainer } from "@/components/toolbar/toolbar-container";
 import { ToolbarRow } from "@/components/toolbar/toolbar-row";
 import { useRoles } from "@/lib/admin/admin.roles.hook";
-import { useRequireAdmin } from "@/lib/admin/require.admin";
+import { useRequirePermission } from "@/lib/permissions.hook";
 import { AdminTablePage } from "../admin-table-page";
 
 export default function AdminRolesPage() {
   const [search, setSearch] = useState("");
-  const { isAdmin, isProfilePending } = useRequireAdmin();
+  const { isAllowed: isAdmin, isProfilePending } = useRequirePermission("system_admin");
   const rolesQuery = useRoles({ enabled: isAdmin });
   const roles = rolesQuery.data ?? [];
 

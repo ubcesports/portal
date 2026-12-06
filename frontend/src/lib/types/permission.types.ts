@@ -10,8 +10,6 @@ export const PERMISSIONS = {
   UsersUpdate: "users.update",
   UsersExport: "users.export",
 
-  MembershipTiersView: "membership_tiers.view",
-
   MembershipsView: "memberships.view",
   MembershipsCreate: "memberships.create",
   MembershipsDelete: "memberships.delete",
@@ -71,14 +69,9 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     label: "Memberships",
     permissions: [
       {
-        key: PERMISSIONS.MembershipTiersView,
-        label: "View membership tiers",
-        description: "See the tier list used in filters and forms.",
-      },
-      {
         key: PERMISSIONS.MembershipsView,
         label: "View memberships",
-        description: "See a user's membership history.",
+        description: "See a user's membership history and the tier list.",
       },
       {
         key: PERMISSIONS.MembershipsCreate,
@@ -178,6 +171,49 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
 ];
+
+/*
+  Permissions each permission needs to be usable, e.g. editing users needs
+  seeing them. The role editor ticks them automatically and the API adds them
+  on save. Keep in sync with PermissionDependencies in
+  backend/internal/auth/permissions.go (TestPermissionDependenciesMatchFrontend).
+*/
+export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, PermissionKey[]>> = {
+  [PERMISSIONS.UsersUpdate]: [PERMISSIONS.UsersView],
+  [PERMISSIONS.UsersExport]: [PERMISSIONS.UsersView],
+  [PERMISSIONS.MembershipsView]: [PERMISSIONS.UsersView],
+  [PERMISSIONS.MembershipsCreate]: [PERMISSIONS.MembershipsView],
+  [PERMISSIONS.MembershipsDelete]: [PERMISSIONS.MembershipsView],
+  [PERMISSIONS.MembershipInvitationsCreate]: [PERMISSIONS.MembershipInvitationsView],
+  [PERMISSIONS.MembershipInvitationsDelete]: [PERMISSIONS.MembershipInvitationsView],
+  [PERMISSIONS.ExecProfilesUpdate]: [PERMISSIONS.UsersView],
+  [PERMISSIONS.AuditLogsExport]: [PERMISSIONS.AuditLogsView],
+  [PERMISSIONS.AnalyticsExport]: [PERMISSIONS.AnalyticsView],
+};
+
+/* Returns `keys` plus every permission they depend on, directly or indirectly. */
+export function withDependencies(keys: Iterable<PermissionKey>): Set<PermissionKey> {
+  const result = new Set<PermissionKey>();
+  const add = (key: PermissionKey) => {
+    if (result.has(key)) {
+      return;
+    }
+    result.add(key);
+    PERMISSION_DEPENDENCIES[key]?.forEach(add);
+  };
+  for (const key of keys) {
+    add(key);
+  }
+  return result;
+}
+
+/* The selected permissions that need `key`, which therefore can't be removed. */
+export function getDependents(
+  key: PermissionKey,
+  selected: ReadonlySet<PermissionKey>,
+): PermissionKey[] {
+  return [...selected].filter((other) => other !== key && withDependencies([other]).has(key));
+}
 
 const PERMISSION_LABELS = new Map<string, string>(
   PERMISSION_GROUPS.flatMap((group) =>

@@ -3,7 +3,6 @@ VALUES
     ('users.view'),
     ('users.update'),
     ('users.export'),
-    ('membership_tiers.view'),
     ('memberships.view'),
     ('memberships.create'),
     ('memberships.delete'),

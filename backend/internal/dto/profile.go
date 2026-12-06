@@ -16,6 +16,9 @@ type ProfileDTO struct {
 	AvatarURL             *string               `json:"avatar_url"`
 	Groups                []GroupType           `json:"groups"`
 	Roles                 []UserRolePermissions `json:"roles"`
+	// Permissions is every permission the user holds (all of them for admins).
+	// Clients use it to show or hide UI; the API enforces access on its own.
+	Permissions []string `json:"permissions"`
 }
 
 type OnboardUserRequest struct {

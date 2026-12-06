@@ -18,6 +18,10 @@ const (
 	GroupPresident       GroupType = "president"
 )
 
+// ExecGroups are the groups that unlock the exec-profile routes and the public
+// exec roster. Keep in sync with HasExecGroupForUser in sql/queries/admin.sql.
+var ExecGroups = []GroupType{GroupExecutive, GroupDirector, GroupBoard}
+
 type ExecDisplayGroupType string
 
 const (

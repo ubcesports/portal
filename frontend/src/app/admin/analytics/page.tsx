@@ -5,7 +5,8 @@ import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { BasePage } from "@/components/layout/base-page";
-import { useRequireAdmin } from "@/lib/admin/require.admin";
+import { useRequirePermission } from "@/lib/permissions.hook";
+import { PERMISSIONS } from "@/lib/types/permission.types";
 import { useAdminMembershipTierOptions } from "@/lib/admin/admin.hook";
 import {
   useAnalyticsSummary,
@@ -28,22 +29,22 @@ import { RevenueChart } from "@/components/admin/analytics/revenue-chart";
  * Analytics queries are enabled after the admin check succeeds.
  */
 export default function AnalyticsPage() {
-  const { isAdmin, isProfilePending } = useRequireAdmin();
+  const { isAllowed, isProfilePending } = useRequirePermission(PERMISSIONS.AnalyticsView);
   const [filters, setFilters] = useState<AnalyticsFilters>(DEFAULT_ANALYTICS_FILTERS);
 
-  const { data: tierOptions = [] } = useAdminMembershipTierOptions({ enabled: isAdmin });
+  const { data: tierOptions = [] } = useAdminMembershipTierOptions({ enabled: isAllowed });
   const programOptions = useMemo(
     () => Array.from(new Set(tierOptions.map((tier) => tier.program_name))).sort(),
     [tierOptions],
   );
 
   const { data: summary, isPending: isSummaryPending } = useAnalyticsSummary(filters, {
-    enabled: isAdmin,
+    enabled: isAllowed,
   });
   const { data: membershipsBought = [], isPending: isMembershipsPending } =
-    useMembershipsBoughtOverTime(filters, { enabled: isAdmin });
+    useMembershipsBoughtOverTime(filters, { enabled: isAllowed });
   const { data: revenue = [], isPending: isRevenuePending } = useRevenueOverTime(filters, {
-    enabled: isAdmin,
+    enabled: isAllowed,
   });
 
   const { mutate: exportCSV, isPending: isExporting } = useMutation({

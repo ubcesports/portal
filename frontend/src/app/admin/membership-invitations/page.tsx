@@ -14,15 +14,20 @@ import {
   useDeleteMembershipInvitation,
   useMembershipInvitations,
 } from "@/lib/admin/admin.hook";
-import { useRequireAdmin } from "@/lib/admin/require.admin";
+import { useRequirePermission } from "@/lib/permissions.hook";
+import { PERMISSIONS } from "@/lib/types/permission.types";
 import type { CreateMembershipInvitationRequest } from "@/lib/types/admin.types";
 import { AdminTablePage } from "../admin-table-page";
 
 export default function MembershipInvitationsPage() {
   const [activeView, setActiveView] = useState<MembershipInvitationView>("pending");
-  const { isAdmin, isProfilePending } = useRequireAdmin();
-  const invitationsQuery = useMembershipInvitations({ enabled: isAdmin });
-  const tiersQuery = useAdminMembershipTierOptions({ enabled: isAdmin });
+  const { isAllowed, isProfilePending, can } = useRequirePermission(
+    PERMISSIONS.MembershipInvitationsView,
+  );
+  const invitationsQuery = useMembershipInvitations({ enabled: isAllowed });
+  const tiersQuery = useAdminMembershipTierOptions({
+    enabled: can(PERMISSIONS.MembershipInvitationsCreate),
+  });
   const createInvitation = useCreateMembershipInvitation();
   const deleteInvitation = useDeleteMembershipInvitation();
 
@@ -49,7 +54,7 @@ export default function MembershipInvitationsPage() {
       description="Record in-person purchases and track invitations awaiting account signup."
       isLoading={
         isProfilePending ||
-        (isAdmin && invitationsQuery.isPending && !invitationsQuery.isPlaceholderData)
+        (isAllowed && invitationsQuery.isPending && !invitationsQuery.isPlaceholderData)
       }
       loadingLabel="Loading membership invitations"
       toolbar={
@@ -60,7 +65,7 @@ export default function MembershipInvitationsPage() {
             completedCount={completedInvitations.length}
             onChange={setActiveView}
           />
-          {activeView === "pending" ? (
+          {activeView === "pending" && can(PERMISSIONS.MembershipInvitationsCreate) ? (
             <MembershipInvitationForm
               tierOptions={tiersQuery.data ?? []}
               isLoadingTiers={tiersQuery.isPending}

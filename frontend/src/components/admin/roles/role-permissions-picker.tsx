@@ -1,6 +1,12 @@
 "use client";
 
-import { PERMISSION_GROUPS, type PermissionKey } from "@/lib/types/permission.types";
+import {
+  PERMISSION_GROUPS,
+  getDependents,
+  getPermissionLabel,
+  withDependencies,
+  type PermissionKey,
+} from "@/lib/types/permission.types";
 
 type RolePermissionsPickerProps = {
   selected: ReadonlySet<PermissionKey>;
@@ -13,6 +19,8 @@ export function RolePermissionsPicker({
   onChange,
   disabled,
 }: RolePermissionsPickerProps) {
+  /* Adding a permission adds what it depends on. Removing one keeps any
+     permission another selected one still needs. */
   const toggle = (keys: PermissionKey[], checked: boolean) => {
     const next = new Set(selected);
     for (const key of keys) {
@@ -22,7 +30,7 @@ export function RolePermissionsPicker({
         next.delete(key);
       }
     }
-    onChange(next);
+    onChange(withDependencies(next));
   };
 
   return (
@@ -59,25 +67,38 @@ export function RolePermissionsPicker({
               </label>
             </div>
             <div className="flex flex-col py-1">
-              {group.permissions.map((permission) => (
-                <label
-                  key={permission.key}
-                  className="flex cursor-pointer items-start gap-3 px-4 py-2 transition hover:bg-white/3"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.has(permission.key)}
-                    onChange={(event) => toggle([permission.key], event.target.checked)}
-                    className="mt-0.5 size-4 shrink-0 accent-brand-primary"
-                  />
-                  <span>
-                    <span className="block text-sm text-brand-text">{permission.label}</span>
-                    <span className="block text-xs text-brand-text-subtle">
-                      {permission.description}
+              {group.permissions.map((permission) => {
+                const dependents = getDependents(permission.key, selected);
+                const isRequired = dependents.length > 0;
+
+                return (
+                  <label
+                    key={permission.key}
+                    className={`flex items-start gap-3 px-4 py-2 transition hover:bg-white/3 ${
+                      isRequired ? "cursor-not-allowed" : "cursor-pointer"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected.has(permission.key)}
+                      disabled={isRequired}
+                      onChange={(event) => toggle([permission.key], event.target.checked)}
+                      className="mt-0.5 size-4 shrink-0 accent-brand-primary disabled:opacity-60"
+                    />
+                    <span>
+                      <span className="block text-sm text-brand-text">{permission.label}</span>
+                      <span className="block text-xs text-brand-text-subtle">
+                        {permission.description}
+                      </span>
+                      {isRequired ? (
+                        <span className="mt-0.5 block text-xs text-brand-text-muted">
+                          Needed by {dependents.map(getPermissionLabel).join(", ")}
+                        </span>
+                      ) : null}
                     </span>
-                  </span>
-                </label>
-              ))}
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
         );

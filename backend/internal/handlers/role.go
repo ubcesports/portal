@@ -103,7 +103,7 @@ Raises:
 
 	400: malformed user ID
 	401: user is not authenticated
-	403: the user is neither an admin nor the requested user
+	403: the caller is not the requested user and lacks users.view (admins hold it)
 	404: user does not exist
 	500: roles could not be loaded
 */
@@ -115,8 +115,8 @@ func (h *RoleHandler) GetUserRoles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userID := chi.URLParam(r, "id")
-	// Checked before the lookup so non-admins cannot probe which users exist.
-	if !auth.CanAccessUser(r.Context(), userID) {
+	// Checked before the lookup so callers without access cannot probe which users exist.
+	if !auth.CanAccessUser(r.Context(), userID) && !auth.HasPermission(r.Context(), auth.PermissionUsersView) {
 		util.WriteApiResponse(w, http.StatusForbidden, "FORBIDDEN", "You can only view your own roles.", requestID)
 		return
 	}

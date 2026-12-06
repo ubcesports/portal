@@ -1,8 +1,14 @@
 import type { RedirectUrlResponse } from "./api.types";
+import type { PermissionKey } from "./permission.types";
+import type { UserRole } from "./role.types";
 
 export type RoleType = "member" | "admin";
 
 export type GroupType = "member" | "competitive_team" | "executive" | "director" | "board";
+
+/* Groups that unlock exec routes and the public roster. Only system admins may
+   add or remove them. Keep in sync with dto.ExecGroups in the backend. */
+export const EXEC_GROUPS: readonly GroupType[] = ["executive", "director", "board"];
 
 export type User = {
   id: string;
@@ -19,7 +25,11 @@ export type User = {
   groups: GroupType[];
 };
 
-export type SessionResponse = { user?: User };
+/* GET /profile also returns the caller's custom roles and every permission they
+   hold (all for admins). */
+export type SessionResponse = {
+  user?: User & { roles?: UserRole[]; permissions?: PermissionKey[] };
+};
 
 export type OAuthAuthorizeResponse = RedirectUrlResponse;
 

@@ -11,7 +11,7 @@ import { RoleForm } from "@/components/admin/roles/role-form";
 import { RoleUsersPanel } from "@/components/admin/roles/role-users-panel";
 import { BasePage } from "@/components/layout/base-page";
 import { useDeleteRole, useRole, useUpdateRole } from "@/lib/admin/admin.roles.hook";
-import { useRequireAdmin } from "@/lib/admin/require.admin";
+import { useRequirePermission } from "@/lib/permissions.hook";
 import type { RoleDetails, UpdateRoleRequest } from "@/lib/types/role.types";
 
 type AdminRoleDetailPageProps = {
@@ -99,7 +99,7 @@ function DeleteRoleButton({ role, disabled }: { role: RoleDetails; disabled?: bo
 
 export default function AdminRoleDetailPage({ params }: AdminRoleDetailPageProps) {
   const { roleId } = use(params);
-  const { isAdmin, isProfilePending } = useRequireAdmin();
+  const { isAllowed: isAdmin, isProfilePending } = useRequirePermission("system_admin");
   const { data: role, isPending: isRolePending, error } = useRole(roleId, { enabled: isAdmin });
   const updateRole = useUpdateRole(roleId);
 

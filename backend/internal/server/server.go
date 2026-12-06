@@ -80,8 +80,9 @@ func provideRouter(params RouterParams) *chi.Mux {
 		r.Get("/membership/tiers/eligible", params.MembershipHandler.GetEligibleTiersWithPrices)
 		r.Post("/membership/checkout", params.MembershipHandler.CreateMembershipCheckoutSession)
 
-		// Admins can see anyone's roles; members only their own (checked in the handler).
-		r.Get("/users/{id}/roles", params.RoleHandler.GetUserRoles)
+		// Anyone can see their own roles; users.view (and admins) can see anyone's.
+		// Checked in the handler, so permissions are loaded but not required here.
+		r.With(auth.LoadPermissions(params.RoleRepository)).Get("/users/{id}/roles", params.RoleHandler.GetUserRoles)
 	})
 
 	r.Group(func(r chi.Router) {
@@ -89,17 +90,27 @@ func provideRouter(params RouterParams) *chi.Mux {
 		can := func(permission string) func(http.Handler) http.Handler {
 			return auth.RequirePermission(params.RoleRepository, permission)
 		}
+		canAny := func(permissions ...string) func(http.Handler) http.Handler {
+			return auth.RequireAnyPermission(params.RoleRepository, permissions...)
+		}
 		adminOnly := auth.RequireSystem(auth.SystemRoleAdmin)
 
 		// Users
 		r.With(can(auth.PermissionUsersView)).Get("/admin/users", params.AdminHandler.GetUsers)
 		r.With(can(auth.PermissionUsersExport)).Get("/admin/users/export", params.AdminHandler.ExportUsersCSV)
 		r.With(can(auth.PermissionUsersView)).Get("/admin/users/{id}", params.AdminHandler.GetUser)
-		// The handler adds checks for role changes and membership cancellations.
-		r.With(can(auth.PermissionUsersUpdate)).Patch("/admin/users/{id}", params.AdminHandler.UpdateUser)
+		// Used to edit a user and to cancel their membership. The handler checks
+		// each field: users.update, memberships.delete, or system admin for role.
+		r.With(canAny(auth.PermissionUsersUpdate, auth.PermissionMembershipsDelete)).Patch("/admin/users/{id}", params.AdminHandler.UpdateUser)
 
 		// Membership tiers
-		r.With(can(auth.PermissionMembershipTiersView)).Get("/admin/membership-tiers", params.AdminHandler.GetMembershipTierOptions)
+		// Tier options feed the user filters and membership forms (users.view, which
+		// every membership permission includes), the invitation form and analytics filters.
+		r.With(canAny(
+			auth.PermissionUsersView,
+			auth.PermissionMembershipInvitationsCreate,
+			auth.PermissionAnalyticsView,
+		)).Get("/admin/membership-tiers", params.AdminHandler.GetMembershipTierOptions)
 
 		// Memberships
 		r.With(can(auth.PermissionMembershipsView)).Get("/admin/users/{id}/memberships", params.AdminHandler.GetUserMemberships)
@@ -113,7 +124,8 @@ func provideRouter(params RouterParams) *chi.Mux {
 		r.With(can(auth.PermissionMembershipInvitationsDelete)).Delete("/admin/membership-invitations/{id}", params.MembershipInvitationHandler.Delete)
 
 		// Exec profiles
-		r.With(can(auth.PermissionExecProfilesUpdate)).Get("/admin/exec-profile/{id}", params.AdminHandler.GetExecProfile)
+		// Reading is part of viewing a user (exec_profiles.update includes users.view).
+		r.With(can(auth.PermissionUsersView)).Get("/admin/exec-profile/{id}", params.AdminHandler.GetExecProfile)
 		r.With(can(auth.PermissionExecProfilesUpdate)).Patch("/admin/exec-profile/{id}", params.AdminHandler.UpdateExecProfile)
 
 		// Audit logs

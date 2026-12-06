@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/ubcesports/memberships/internal/auth"
 	"github.com/ubcesports/memberships/internal/database/db"
 	"github.com/ubcesports/memberships/internal/dto"
 	"github.com/ubcesports/memberships/internal/repository"
@@ -441,8 +442,9 @@ func validateRoleDisplayOrder(displayOrder *int32) error {
 	return nil
 }
 
-// normalizePermissionKeys trims and de-duplicates keys, keeping order. Unknown
-// keys fail the role_permissions foreign key (see roleError).
+// normalizePermissionKeys trims and de-duplicates keys, keeping order, and adds
+// the permissions they depend on (auth.PermissionDependencies). Unknown keys
+// fail the role_permissions foreign key (see roleError).
 func normalizePermissionKeys(keys []string) ([]string, error) {
 	normalized := make([]string, 0, len(keys))
 	seen := make(map[string]struct{}, len(keys))
@@ -457,7 +459,7 @@ func normalizePermissionKeys(keys []string) ([]string, error) {
 		seen[key] = struct{}{}
 		normalized = append(normalized, key)
 	}
-	return normalized, nil
+	return auth.WithDependencies(normalized), nil
 }
 
 func roleError(err error) error {
