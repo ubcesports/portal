@@ -1,5 +1,17 @@
+# Every service opts in to the shared Grafana Alloy collector (ubcea-infrastructure),
+# which ships logs to Loki and container metrics to Prometheus.
+x-observability: &observability
+  labels:
+    com.ubcea.logs.enabled: "true"
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
 services:
   db:
+    <<: *observability
     image: postgres:17
     restart: unless-stopped
     env_file: .env
@@ -14,10 +26,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-    ports:
-      - "5433:5432"
 
   migrate:
+    <<: *observability
     image: ${BACKEND_IMAGE}
     restart: "no"
     env_file: .env
@@ -47,14 +58,8 @@ services:
       migrate:
         condition: service_completed_successfully
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
-    labels:
-      com.ubcea.logs.enabled: "true"
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    <<: *observability
 
   frontend:
     image: ${FRONTEND_IMAGE}
@@ -62,28 +67,5 @@ services:
     environment:
       API_INTERNAL_URL: http://backend:8080
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
-
-  alloy:
-    image: grafana/alloy:latest
-    container_name: ubcea-alloy
-    restart: unless-stopped
-    command:
-      - run
-      - --server.http.listen-addr=0.0.0.0:12345
-      - --storage.path=/var/lib/alloy/data
-      - /etc/alloy/config.alloy
-    volumes:
-      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - alloy-data:/var/lib/alloy/data
-    environment:
-      GCLOUD_HOSTED_LOGS_URL: ${GCLOUD_HOSTED_LOGS_URL}
-      GCLOUD_HOSTED_LOGS_ID: ${GCLOUD_HOSTED_LOGS_ID}
-      GCLOUD_RW_API_KEY: ${GCLOUD_RW_API_KEY}
-
-    ports:
-      - "127.0.0.1:12345:12345"
-
-volumes:
-  alloy-data:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    <<: *observability

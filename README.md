@@ -18,7 +18,7 @@ We'll keep adding new UBCEA features here over time. The goal is to bring our me
 | API          | Go 1.26, Chi, Fx                                 | Authentication boundaries, business workflows, membership policy, and HTTP endpoints |
 | Data         | PostgreSQL 17, pgx, sqlc, Goose                  | Profiles, tiers, memberships, transactions, sessions, and audit logs                 |
 | Integrations | Zetrova, Stripe, Resend                          | OAuth identity, payment processing, and transactional email                          |
-| Operations   | Docker, GitHub Actions, GHCR, Grafana Alloy      | CI, image delivery, VPS deployment, and centralized logs                             |
+| Operations   | Docker, GitHub Actions, GHCR                     | CI, image delivery, and VPS deployment                                               |
 
 ## Frontend context
 
@@ -232,7 +232,7 @@ Production runs on a VPS with Docker Compose. Every merge to `main` follows this
 5. PostgreSQL is health-checked and a one-shot migration container applies pending Goose migrations.
 6. The backend and frontend start only after the database and migrations are ready.
 
-The production Compose stack contains PostgreSQL with persistent host storage, the migration job, the Go API, the standalone Next.js server, and Grafana Alloy. Backend container logs are rotated locally and Alloy forwards opted-in service logs to Grafana Cloud. The Alloy HTTP endpoint is bound to loopback only.
+The production Compose stack contains PostgreSQL with persistent host storage, the migration job, the Go API, and the standalone Next.js server. PostgreSQL is not published on the host, and the backend and frontend ports are bound to loopback only so they are reachable solely through the Caddy reverse proxy. Container logs are rotated locally; services labelled `com.ubcea.logs.enabled: "true"` are collected by the shared Grafana Alloy instance managed in the `ubcea-infrastructure` repository.
 
 Important operational details:
 
@@ -248,9 +248,8 @@ Important operational details:
 1. Install Docker and Docker Compose.
 2. Create a deploy directory; its absolute path becomes `VPS_DEPLOY_PATH`.
 3. Copy [`deploy/.env.example`](deploy/.env.example) to `.env` in that directory, add the backend integration settings from [`backend/.env.example`](backend/.env.example), and supply production values.
-4. Copy `deploy/alloy/config.alloy` into `<deploy path>/alloy/config.alloy`.
-5. Log in to GHCR with an account that can pull the repository's packages.
-6. Add the deployment SSH public key to the deploy user's `~/.ssh/authorized_keys`.
+4. Log in to GHCR with an account that can pull the repository's packages.
+5. Add the deployment SSH public key to the deploy user's `~/.ssh/authorized_keys`.
 
 ```bash
 echo <GITHUB_PAT> | docker login ghcr.io -u <GITHUB_USERNAME> --password-stdin
